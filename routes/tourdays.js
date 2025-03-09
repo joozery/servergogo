@@ -88,4 +88,9 @@ router.delete("/:id", (req, res) => {
   });
 });
 
+// ✅ เพิ่มเส้นทางหลักของ API เพื่อแสดงข้อความว่า API ทำงานได้
+router.get("/", (req, res) => {
+  res.json({ message: "✅ API TourDays ทำงานได้!" });
+});
+
 module.exports = router;
