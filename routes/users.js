@@ -18,7 +18,7 @@ cloudinary.config({
 const storage = new CloudinaryStorage({
   cloudinary,
   params: {
-    folder: "users", // 📌 เปลี่ยนชื่อโฟลเดอร์ได้
+    folder: "users",
     allowed_formats: ["jpg", "jpeg", "png", "webp"],
   },
 });
@@ -65,6 +65,68 @@ router.post("/register", upload.single("profileImage"), async (req, res) => {
   } catch (error) {
     res.status(500).json({ error: "Failed to register user" });
   }
+});
+
+// ✅ 📌 3. **อัปเดตข้อมูลผู้ใช้**
+router.put("/:id", upload.single("profileImage"), async (req, res) => {
+  const { id } = req.params;
+  const { name, email, role, password } = req.body;
+  const profileImageUrl = req.file ? req.file.path : null;
+
+  try {
+    // ✅ ดึงข้อมูลผู้ใช้เก่าก่อนอัปเดต
+    db.query("SELECT profile_image FROM admins WHERE id = ?", [id], async (err, result) => {
+      if (err) return res.status(500).json({ error: err.message });
+
+      const oldImageUrl = result[0]?.profile_image;
+
+      // ✅ ลบรูปเก่าจาก Cloudinary ถ้ามี
+      if (oldImageUrl && profileImageUrl) {
+        const publicId = oldImageUrl.split("/").pop().split(".")[0];
+        await cloudinary.uploader.destroy(`users/${publicId}`);
+      }
+
+      // ✅ เข้ารหัสรหัสผ่านใหม่ (ถ้ามี)
+      const hashedPassword = password ? await bcrypt.hash(password, 10) : null;
+
+      // ✅ อัปเดตข้อมูลในฐานข้อมูล
+      db.query(
+        "UPDATE admins SET name = ?, email = ?, role = ?, profile_image = COALESCE(?, profile_image), password = COALESCE(?, password) WHERE id = ?",
+        [name, email, role, profileImageUrl, hashedPassword, id],
+        (err, result) => {
+          if (err) return res.status(500).json({ error: err.message });
+
+          res.json({ message: "User updated successfully", profileImage: profileImageUrl });
+        }
+      );
+    });
+  } catch (error) {
+    res.status(500).json({ error: "Failed to update user" });
+  }
+});
+
+// ✅ 📌 4. **ลบผู้ใช้**
+router.delete("/:id", async (req, res) => {
+  const { id } = req.params;
+
+  // ✅ ดึง URL รูปเก่าจากฐานข้อมูลก่อนลบ
+  db.query("SELECT profile_image FROM admins WHERE id = ?", [id], async (err, result) => {
+    if (err) return res.status(500).json({ error: err.message });
+
+    const oldImageUrl = result[0]?.profile_image;
+
+    // ✅ ลบรูปภาพจาก Cloudinary ถ้ามี
+    if (oldImageUrl) {
+      const publicId = oldImageUrl.split("/").pop().split(".")[0];
+      await cloudinary.uploader.destroy(`users/${publicId}`);
+    }
+
+    // ✅ ลบผู้ใช้จากฐานข้อมูล
+    db.query("DELETE FROM admins WHERE id = ?", [id], (err, result) => {
+      if (err) return res.status(500).json({ error: err.message });
+      res.json({ message: "User deleted successfully" });
+    });
+  });
 });
 
 module.exports = router;
