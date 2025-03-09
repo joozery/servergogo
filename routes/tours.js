@@ -1,34 +1,109 @@
 const express = require("express");
-const router = express.Router();
 const db = require("../db/db");
-const { upload } = require("../cloudinaryConfig");
+const multer = require("multer");
+const { v2: cloudinary } = require("cloudinary");
+const { CloudinaryStorage } = require("multer-storage-cloudinary");
 
-// 📌 **1. ดึงรายการทัวร์ทั้งหมด**
-router.get("/", async (req, res) => {
-  try {
-    const [tours] = await db.query("SELECT * FROM tours ORDER BY created_at DESC");
-    res.json(tours);
-  } catch (error) {
-    res.status(500).json({ error: "Failed to fetch tours" });
-  }
+const router = express.Router();
+
+// ✅ ตั้งค่า Cloudinary
+cloudinary.config({
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key: process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET,
 });
 
-// 📌 **2. ดึงข้อมูลทัวร์ตาม ID**
-router.get("/:id", async (req, res) => {
-  try {
-    const [tour] = await db.query("SELECT * FROM tours WHERE id = ?", [req.params.id]);
-    if (tour.length === 0) {
-      return res.status(404).json({ error: "Tour not found" });
+// ✅ ตั้งค่า Multer + Cloudinary
+const storage = new CloudinaryStorage({
+  cloudinary,
+  params: {
+    folder: "tours",
+    allowed_formats: ["jpg", "jpeg", "png", "webp", "pdf"],
+  },
+});
+const upload = multer({ storage });
+
+// ✅ ดึงข้อมูลทัวร์ทั้งหมด
+router.get("/", (req, res) => {
+  db.query("SELECT * FROM tours", (err, results) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json(results);
+  });
+});
+
+// ✅ อัปโหลดรูป & PDF ไปยัง Cloudinary และบันทึกลง MySQL
+router.post("/", upload.fields([{ name: "gallery" }, { name: "pdf_file" }]), (req, res) => {
+  const {
+    tour_name,
+    country_th,
+    country_en,
+    price,
+    highlight,
+    start_date,
+    end_date,
+    duration,
+    travel_type,
+    locations,
+    included,
+    not_included,
+    information,
+    terms_conditions,
+  } = req.body;
+
+  if (!tour_name || !country_en || !price || !start_date || !end_date) {
+    return res.status(400).json({ error: "Missing required fields" });
+  }
+
+  // ✅ จัดเก็บรูปแกลเลอรี่
+  const galleryUrls = req.files["gallery"]
+    ? req.files["gallery"].map((file) => file.path)
+    : [];
+
+  // ✅ จัดเก็บ PDF ไฟล์
+  const pdfUrl = req.files["pdf_file"] ? req.files["pdf_file"][0].path : null;
+
+  // ✅ บันทึกข้อมูลลง MySQL
+  db.query(
+    `INSERT INTO tours (tour_name, country_th, country_en, price, gallery, highlight, start_date, end_date, duration, travel_type, locations, included, not_included, information, pdf_url, terms_conditions)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      tour_name,
+      country_th,
+      country_en,
+      price,
+      JSON.stringify(galleryUrls),
+      highlight,
+      start_date,
+      end_date,
+      duration,
+      travel_type,
+      locations ? JSON.stringify(locations.split(",")) : null,
+      included,
+      not_included,
+      information,
+      pdfUrl,
+      terms_conditions,
+    ],
+    (err, dbResult) => {
+      if (err) return res.status(500).json({ error: err.message });
+
+      res.json({ id: dbResult.insertId, message: "Tour added successfully!" });
     }
-    res.json(tour[0]);
-  } catch (error) {
-    res.status(500).json({ error: "Failed to fetch tour" });
-  }
+  );
 });
 
-// 📌 **3. สร้างทัวร์ใหม่ (พร้อมอัปโหลดไฟล์)**
-router.post("/", upload.fields([{ name: "gallery" }, { name: "pdf_file" }]), async (req, res) => {
-  try {
+// ✅ ลบทัวร์
+router.delete("/:id", (req, res) => {
+  const { id } = req.params;
+  db.query("DELETE FROM tours WHERE id = ?", [id], (err, result) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json({ message: "Tour deleted successfully" });
+  });
+});
+
+// ✅ แก้ไขข้อมูลทัวร์ (รองรับการอัปโหลดไฟล์ใหม่)
+router.put("/:id", upload.fields([{ name: "gallery" }, { name: "pdf_file" }]), (req, res) => {
+    const { id } = req.params;
     const {
       tour_name,
       country_th,
@@ -43,77 +118,58 @@ router.post("/", upload.fields([{ name: "gallery" }, { name: "pdf_file" }]), asy
       included,
       not_included,
       information,
-      terms_conditions
+      terms_conditions,
     } = req.body;
-
-    const galleryUrls = req.files["gallery"]?.map((file) => file.path) || [];
-    const pdfUrl = req.files["pdf_file"]?.[0]?.path || null;
-
-    const sql = `
-      INSERT INTO tours (
-        tour_name, country_th, country_en, price, gallery, highlight, 
-        start_date, end_date, duration, travel_type, locations, 
-        included, not_included, information, pdf_url, terms_conditions
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `;
-
-    await db.query(sql, [
-      tour_name, country_th, country_en, price, JSON.stringify(galleryUrls),
-      highlight, start_date, end_date, duration, travel_type, JSON.stringify(locations),
-      included, not_included, information, pdfUrl, terms_conditions
-    ]);
-
-    res.json({ success: true, message: "Tour added successfully" });
-
-  } catch (error) {
-    res.status(500).json({ error: "Failed to add tour" });
-  }
-});
-
-// 📌 **4. แก้ไขข้อมูลทัวร์**
-router.put("/:id", upload.fields([{ name: "gallery" }, { name: "pdf_file" }]), async (req, res) => {
-  try {
-    const { id } = req.params;
-    const {
-      tour_name, country_th, country_en, price, highlight,
-      start_date, end_date, duration, travel_type, locations,
-      included, not_included, information, terms_conditions
-    } = req.body;
-
-    const galleryUrls = req.files["gallery"]?.map((file) => file.path) || [];
-    const pdfUrl = req.files["pdf_file"]?.[0]?.path || null;
-
-    const sql = `
-      UPDATE tours SET 
-        tour_name = ?, country_th = ?, country_en = ?, price = ?, gallery = ?, 
-        highlight = ?, start_date = ?, end_date = ?, duration = ?, travel_type = ?, 
-        locations = ?, included = ?, not_included = ?, information = ?, 
-        pdf_url = ?, terms_conditions = ? 
-      WHERE id = ?
-    `;
-
-    await db.query(sql, [
-      tour_name, country_th, country_en, price, JSON.stringify(galleryUrls),
-      highlight, start_date, end_date, duration, travel_type, JSON.stringify(locations),
-      included, not_included, information, pdfUrl, terms_conditions, id
-    ]);
-
-    res.json({ success: true, message: "Tour updated successfully" });
-
-  } catch (error) {
-    res.status(500).json({ error: "Failed to update tour" });
-  }
-});
-
-// 📌 **5. ลบทัวร์**
-router.delete("/:id", async (req, res) => {
-  try {
-    const { id } = req.params;
-    await db.query("DELETE FROM tours WHERE id = ?", [id]);
-    res.json({ success: true, message: "Tour deleted successfully" });
-  } catch (error) {
-    res.status(500).json({ error: "Failed to delete tour" });
-  }
-});
+  
+    if (!tour_name || !country_en || !price || !start_date || !end_date) {
+      return res.status(400).json({ error: "Missing required fields" });
+    }
+  
+    // ✅ อัปเดตแกลเลอรี่รูปภาพ (ถ้ามีอัปโหลดใหม่)
+    const galleryUrls = req.files["gallery"]
+      ? req.files["gallery"].map((file) => file.path)
+      : null;
+  
+    // ✅ อัปเดต PDF ไฟล์ (ถ้ามีอัปโหลดใหม่)
+    const pdfUrl = req.files["pdf_file"] ? req.files["pdf_file"][0].path : null;
+  
+    // ✅ คำสั่ง SQL สำหรับอัปเดต
+    const sql = `UPDATE tours SET 
+        tour_name = ?, country_th = ?, country_en = ?, price = ?, 
+        gallery = COALESCE(?, gallery), 
+        highlight = ?, start_date = ?, end_date = ?, duration = ?, 
+        travel_type = ?, locations = ?, included = ?, 
+        not_included = ?, information = ?, 
+        pdf_url = COALESCE(?, pdf_url), 
+        terms_conditions = ? 
+      WHERE id = ?`;
+  
+    db.query(
+      sql,
+      [
+        tour_name,
+        country_th,
+        country_en,
+        price,
+        galleryUrls ? JSON.stringify(galleryUrls) : null,
+        highlight,
+        start_date,
+        end_date,
+        duration,
+        travel_type,
+        locations ? JSON.stringify(locations.split(",")) : null,
+        included,
+        not_included,
+        information,
+        pdfUrl ? pdfUrl : null,
+        terms_conditions,
+        id,
+      ],
+      (err, result) => {
+        if (err) return res.status(500).json({ error: err.message });
+        res.json({ message: "Tour updated successfully!" });
+      }
+    );
+  });
 
 module.exports = router;
