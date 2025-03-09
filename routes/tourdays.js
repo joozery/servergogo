@@ -1,5 +1,5 @@
 const express = require("express");
-const db = require("../db/db");
+const db = require("../db/db"); // เชื่อมต่อ DB
 const multer = require("multer");
 const { v2: cloudinary } = require("cloudinary");
 const { CloudinaryStorage } = require("multer-storage-cloudinary");
