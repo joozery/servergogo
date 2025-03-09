@@ -5,6 +5,7 @@ const cloudinary = require("cloudinary").v2;
 const db = require("./db/db.js"); // ✅ เชื่อมต่อ MySQL
 const partnerRoutes = require("./routes/partner"); // ✅ โหลด Routes ของ Partner Brands
 const countryRoutes = require("./routes/country"); // ✅ โหลดเส้นทาง API
+const userRoutes = require("./routes/users");
 
 
 const app = express();
@@ -23,6 +24,7 @@ cloudinary.config({
 // ✅ เช็คให้แน่ใจว่ามี route API
 app.use("/api/partners", partnerRoutes); // ✅ API Partner
 app.use("/api/countries", countryRoutes); // ✅ ใช้ API สำหรับ Country
+app.use("/api/users", userRoutes);
 
 // ✅ หน้าเริ่มต้นของเซิร์ฟเวอร์
 app.get("/", (req, res) => {
