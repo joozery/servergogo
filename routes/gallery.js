@@ -23,10 +23,10 @@ const storage = new CloudinaryStorage({
 });
 const upload = multer({ storage });
 
-// ✅ 📌 1. **ดึงรูปทั้งหมด (รวมชื่อไทย)**
+// ✅ 📌 1. **ดึงรูปทั้งหมด พร้อมข้อมูลหมวดหมู่**
 router.get("/", (req, res) => {
   const sql = `
-    SELECT g.id, g.category_id, c.category_name, c.category_name_th, g.title_th, g.image_url, g.created_at 
+    SELECT g.id, g.category_id, c.name AS category_name, c.emoji, g.title_th, g.image_url, g.created_at 
     FROM gallery g 
     JOIN countries c ON g.category_id = c.id
     ORDER BY g.created_at DESC
@@ -39,8 +39,12 @@ router.get("/", (req, res) => {
 });
 
 // ✅ 📌 2. **อัปโหลดหลายรูป พร้อมชื่อภาษาไทย**
-router.post("/upload", upload.array("images", 5), (req, res) => {
+router.post("/upload", upload.array("images", 20), (req, res) => {
   const { category_id, title_th } = req.body;
+
+  if (!category_id || !title_th) {
+    return res.status(400).json({ error: "Missing required fields: category_id or title_th" });
+  }
 
   if (!req.files || req.files.length === 0) {
     return res.status(400).json({ error: "No images uploaded" });
