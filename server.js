@@ -8,7 +8,7 @@ const countryRoutes = require("./routes/country"); // ✅ โหลดเส้�
 const userRoutes = require("./routes/users"); // ✅ ต้องเพิ่มเส้น API นี้
 const galleryRoutes = require("./routes/gallery");
 const tourRoutes = require("./routes/tours"); // ✅ เพิ่ม API Tours
-const tourDaysRoutes = require("./routes/tour_days"); // ✅ ตรวจสอบว่า path ถูกต้อง
+const tourDaysRoutes = require("./routes/tourdays"); 
 
 
 const app = express();
