@@ -6,6 +6,7 @@ const db = require("./db/db.js"); // ✅ เชื่อมต่อฐานข
 const tripRoutes = require("./routes/trip.js");
 const userRoutes = require("./routes/user");
 const countryRoutes = require("./routes/country.js");
+import partnerRoutes from "./routes/partner.js"; 
 
 const app = express();
 const PORT = process.env.PORT || 5055;
@@ -25,6 +26,8 @@ cloudinary.config({
 app.use("/api/trips", tripRoutes);
 app.use("/api/user", userRoutes);
 app.use("/api/countries", countryRoutes);
+app.use("/api/partners", partnerRoutes); 
+
 
 // ✅ หน้าเริ่มต้นของเซิร์ฟเวอร์
 app.get("/", (req, res) => {
