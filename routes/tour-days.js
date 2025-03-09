@@ -1,0 +1,91 @@
+const express = require("express");
+const db = require("../db/db");
+const multer = require("multer");
+const { v2: cloudinary } = require("cloudinary");
+const { CloudinaryStorage } = require("multer-storage-cloudinary");
+
+const router = express.Router();
+
+// ✅ ตั้งค่า Cloudinary
+cloudinary.config({
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key: process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET,
+});
+
+// ✅ ตั้งค่า Multer + Cloudinary
+const storage = new CloudinaryStorage({
+  cloudinary,
+  params: {
+    folder: "tour_days",
+    allowed_formats: ["jpg", "jpeg", "png", "webp"],
+  },
+});
+const upload = multer({ storage });
+
+// ✅ 1. ดึงแผนทัวร์ทั้งหมดของ `tour_id`
+router.get("/:tour_id", (req, res) => {
+  const { tour_id } = req.params;
+  db.query("SELECT * FROM tour_days WHERE tour_id = ?", [tour_id], (err, results) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json(results);
+  });
+});
+
+// ✅ 2. เพิ่มแผนทัวร์ใหม่ พร้อมอัปโหลดรูปภาพ
+router.post("/", upload.array("images", 5), (req, res) => {
+  const { tour_id, day_number, date, description } = req.body;
+  
+  if (!tour_id || !day_number) {
+    return res.status(400).json({ error: "tour_id และ day_number เป็นข้อมูลที่จำเป็น" });
+  }
+
+  // ✅ ดึง URL ของรูปที่อัปโหลดไป Cloudinary
+  const imageUrls = req.files ? req.files.map(file => file.path) : [];
+
+  // ✅ เพิ่มข้อมูลลง MySQL
+  db.query(
+    `INSERT INTO tour_days (tour_id, day_number, date, description, images)
+     VALUES (?, ?, ?, ?, ?)`,
+    [tour_id, day_number, date || null, description || "", JSON.stringify(imageUrls)],
+    (err, dbResult) => {
+      if (err) return res.status(500).json({ error: err.message });
+
+      res.json({ id: dbResult.insertId, message: "เพิ่มแผนทัวร์สำเร็จ!" });
+    }
+  );
+});
+
+// ✅ 3. อัปเดตแผนทัวร์ (รองรับอัปโหลดรูปใหม่)
+router.put("/:id", upload.array("images", 5), (req, res) => {
+  const { id } = req.params;
+  const { day_number, date, description } = req.body;
+
+  // ✅ ดึง URL ของรูปที่อัปโหลดไป Cloudinary
+  const imageUrls = req.files ? req.files.map(file => file.path) : [];
+
+  db.query(
+    `UPDATE tour_days SET 
+     day_number = ?, 
+     date = ?, 
+     description = ?, 
+     images = ?
+     WHERE id = ?`,
+    [day_number, date || null, description || "", JSON.stringify(imageUrls), id],
+    (err) => {
+      if (err) return res.status(500).json({ error: err.message });
+      res.json({ message: "อัปเดตแผนทัวร์สำเร็จ!" });
+    }
+  );
+});
+
+// ✅ 4. ลบแผนทัวร์
+router.delete("/:id", (req, res) => {
+  const { id } = req.params;
+  db.query("DELETE FROM tour_days WHERE id = ?", [id], (err) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json({ message: "ลบแผนทัวร์สำเร็จ!" });
+  });
+});
+
+module.exports = router;

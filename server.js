@@ -8,6 +8,7 @@ const countryRoutes = require("./routes/country"); // ✅ โหลดเส้�
 const userRoutes = require("./routes/users"); // ✅ ต้องเพิ่มเส้น API นี้
 const galleryRoutes = require("./routes/gallery");
 const tourRoutes = require("./routes/tours"); // ✅ เพิ่ม API Tours
+const tourDaysRoutes = require("./routes/tour_days");
 
 
 const app = express();
@@ -29,6 +30,7 @@ app.use("/api/countries", countryRoutes); // ✅ ใช้ API สำหรั�
 app.use("/api/users", userRoutes); // ✅ ตรวจสอบว่ามีการเพิ่มตรงนี้
 app.use("/api/gallery", galleryRoutes);
 app.use("/api/tours", tourRoutes); // ✅ เพิ่ม API Tours
+app.use("/api/tour-days", tourDaysRoutes);
 
 
 // ✅ หน้าเริ่มต้นของเซิร์ฟเวอร์
