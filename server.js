@@ -6,7 +6,7 @@ const db = require("./db/db.js"); // ✅ เชื่อมต่อฐานข
 const tripRoutes = require("./routes/trip.js");
 const userRoutes = require("./routes/user");
 const countryRoutes = require("./routes/country.js");
-import partnerRoutes from "./routes/partner.js"; 
+const partnerRoutes = require("./routes/partner.js");
 
 const app = express();
 const PORT = process.env.PORT || 5055;
