@@ -18,7 +18,7 @@ cloudinary.config({
 const storage = new CloudinaryStorage({
   cloudinary,
   params: {
-    folder: "users", // 📌 เปลี่ยนชื่อโฟลเดอร์ได้
+    folder: "users",
     allowed_formats: ["jpg", "jpeg", "png", "webp"],
   },
 });
@@ -36,6 +36,7 @@ router.get("/", (req, res) => {
 router.post("/register", upload.single("profileImage"), async (req, res) => {
   const { name, email, password, role } = req.body;
   console.log("📤 File received from frontend:", req.file); // ตรวจสอบไฟล์ที่อัปโหลดมา
+  console.log("📥 Received Data:", req.body);
 
   if (!name || !email || !password) {
     return res.status(400).json({ error: "All fields are required" });
@@ -46,7 +47,7 @@ router.post("/register", upload.single("profileImage"), async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, 10);
 
     // ✅ ตรวจสอบว่าไฟล์ถูกอัปโหลดไป Cloudinary แล้วหรือไม่
-    const profileImageUrl = req.file ? req.file.path : null;
+    const profileImageUrl = req.file ? req.file.path || req.file.url : null;
     console.log("✅ Uploaded image URL:", profileImageUrl);
 
     // ✅ บันทึกลง MySQL
@@ -75,19 +76,23 @@ router.post("/register", upload.single("profileImage"), async (req, res) => {
 router.put("/:id", upload.single("profileImage"), async (req, res) => {
   const { id } = req.params;
   const { name, email, role, password } = req.body;
-  const profileImageUrl = req.file ? req.file.path : null; // ✅ ดึง URL จาก Cloudinary
+  console.log("🔄 Updating user ID:", id);
 
   try {
+    let profileImageUrl = req.file ? req.file.path || req.file.url : null;
+
     // ✅ ดึง URL รูปเก่าจากฐานข้อมูล
     db.query("SELECT profile_image FROM admins WHERE id = ?", [id], async (err, result) => {
       if (err) return res.status(500).json({ error: err.message });
 
       const oldImageUrl = result[0]?.profile_image;
+      console.log("🖼️ Old Image URL:", oldImageUrl);
 
       // ✅ ลบรูปเก่าออกจาก Cloudinary (ถ้ามี)
       if (oldImageUrl) {
         const publicId = oldImageUrl.split("/").pop().split(".")[0];
-        await cloudinary.uploader.destroy(`users/${publicId}`);
+        console.log("🗑️ Deleting old image:", publicId);
+        await cloudinary.uploader.destroy(publicId);
       }
 
       // ✅ อัปเดตข้อมูลในฐานข้อมูล
@@ -104,6 +109,7 @@ router.put("/:id", upload.single("profileImage"), async (req, res) => {
       );
     });
   } catch (error) {
+    console.error("❌ Error updating user:", error);
     res.status(500).json({ error: "Failed to update user" });
   }
 });
@@ -111,6 +117,7 @@ router.put("/:id", upload.single("profileImage"), async (req, res) => {
 // ✅ 📌 4. **ลบผู้ใช้**
 router.delete("/:id", async (req, res) => {
   const { id } = req.params;
+  console.log("🗑️ Deleting user ID:", id);
 
   db.query("SELECT profile_image FROM admins WHERE id = ?", [id], async (err, result) => {
     if (err) return res.status(500).json({ error: err.message });
@@ -120,7 +127,8 @@ router.delete("/:id", async (req, res) => {
     // ✅ ลบรูปจาก Cloudinary (ถ้ามี)
     if (oldImageUrl) {
       const publicId = oldImageUrl.split("/").pop().split(".")[0];
-      await cloudinary.uploader.destroy(`users/${publicId}`);
+      console.log("🗑️ Deleting image from Cloudinary:", publicId);
+      await cloudinary.uploader.destroy(publicId);
     }
 
     // ✅ ลบข้อมูลผู้ใช้จาก MySQL
