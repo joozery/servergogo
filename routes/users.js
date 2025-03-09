@@ -35,7 +35,7 @@ router.get("/", (req, res) => {
 // ✅ 📌 2. **เพิ่มผู้ใช้ใหม่ (รองรับรูปภาพ)**
 router.post("/register", upload.single("profileImage"), async (req, res) => {
   const { name, email, password, role } = req.body;
-  const profileImageUrl = req.file ? req.file.path : null; // ✅ ดึง URL จาก Cloudinary
+  console.log("📤 File received from frontend:", req.file); // ตรวจสอบไฟล์ที่อัปโหลดมา
 
   if (!name || !email || !password) {
     return res.status(400).json({ error: "All fields are required" });
@@ -44,6 +44,10 @@ router.post("/register", upload.single("profileImage"), async (req, res) => {
   try {
     // ✅ เข้ารหัสรหัสผ่าน
     const hashedPassword = await bcrypt.hash(password, 10);
+
+    // ✅ ตรวจสอบว่าไฟล์ถูกอัปโหลดไป Cloudinary แล้วหรือไม่
+    const profileImageUrl = req.file ? req.file.path : null;
+    console.log("✅ Uploaded image URL:", profileImageUrl);
 
     // ✅ บันทึกลง MySQL
     db.query(
@@ -62,6 +66,7 @@ router.post("/register", upload.single("profileImage"), async (req, res) => {
       }
     );
   } catch (error) {
+    console.error("❌ Error during user registration:", error);
     res.status(500).json({ error: "Failed to register user" });
   }
 });
