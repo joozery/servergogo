@@ -1,12 +1,22 @@
-require("dotenv").config();
-const express = require("express");
-const cors = require("cors");
-const cloudinary = require("cloudinary").v2;
-const db = require("./db/db.js"); // ✅ เชื่อมต่อฐานข้อมูล
-const tripRoutes = require("./routes/trip.js");
-const userRoutes = require("./routes/user");
-const countryRoutes = require("./routes/country.js");
-const partnerRoutes = require("./routes/partner.js");
+import express from "express";
+import cors from "cors";
+import dotenv from "dotenv";
+import cloudinary from "cloudinary";
+import db from "./db/db.js";
+import tripRoutes from "./routes/trip.js";
+import userRoutes from "./routes/user.js";
+import countryRoutes from "./routes/country.js";
+import partnerRoutes from "./routes/partner.js";
+
+// ✅ โหลด environment variables
+dotenv.config();
+
+// ✅ ตั้งค่า Cloudinary
+cloudinary.v2.config({
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key: process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET,
+});
 
 const app = express();
 const PORT = process.env.PORT || 5055;
@@ -15,19 +25,11 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// ✅ ตั้งค่า Cloudinary
-cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET,
-});
-
 // ✅ ตั้งค่า Routes API
 app.use("/api/trips", tripRoutes);
 app.use("/api/user", userRoutes);
 app.use("/api/countries", countryRoutes);
-app.use("/api/partners", partnerRoutes); 
-
+app.use("/api/partners", partnerRoutes);
 
 // ✅ หน้าเริ่มต้นของเซิร์ฟเวอร์
 app.get("/", (req, res) => {
