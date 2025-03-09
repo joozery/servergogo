@@ -1,12 +1,19 @@
 const express = require("express");
-const db = require("../db/db"); // เชื่อมต่อ MySQL
-const cloudinary = require("cloudinary").v2;
+const db = require("../db/db");
 const multer = require("multer");
+const { v2: cloudinary } = require("cloudinary");
+const { CloudinaryStorage } = require("multer-storage-cloudinary");
 
 const router = express.Router();
 
-// ✅ ตั้งค่า Multer สำหรับอัปโหลดไฟล์
-const storage = multer.memoryStorage();
+// ✅ ตั้งค่า Multer + Cloudinary
+const storage = new CloudinaryStorage({
+  cloudinary,
+  params: {
+    folder: "partners",
+    allowed_formats: ["jpg", "jpeg", "png", "webp"],
+  },
+});
 const upload = multer({ storage });
 
 // ✅ ดึงข้อมูลพาร์ทเนอร์ทั้งหมด
@@ -17,8 +24,8 @@ router.get("/", (req, res) => {
   });
 });
 
-// ✅ อัปโหลดรูปไปยัง Cloudinary และบันทึกลงฐานข้อมูล
-router.post("/", upload.single("file"), async (req, res) => {
+// ✅ อัปโหลดรูปไปยัง Cloudinary และบันทึกลง MySQL
+router.post("/", upload.single("file"), (req, res) => {
   const { name } = req.body;
   const file = req.file;
 
@@ -26,30 +33,17 @@ router.post("/", upload.single("file"), async (req, res) => {
     return res.status(400).json({ error: "Brand name and logo are required" });
   }
 
-  try {
-    // ✅ อัปโหลดไปยัง Cloudinary
-    const result = await cloudinary.uploader.upload_stream(
-      { folder: "partners" }, // 📂 เก็บไฟล์ในโฟลเดอร์ "partners"
-      async (error, cloudinaryResult) => {
-        if (error) return res.status(500).json({ error: "Cloudinary Upload Failed" });
+  const imageUrl = file.path; // ✅ URL รูปจาก Cloudinary
 
-        // ✅ บันทึกลง MySQL
-        db.query(
-          "INSERT INTO partners (name, logo) VALUES (?, ?)",
-          [name, cloudinaryResult.secure_url],
-          (err, dbResult) => {
-            if (err) return res.status(500).json({ error: err.message });
+  db.query(
+    "INSERT INTO partners (name, logo) VALUES (?, ?)",
+    [name, imageUrl],
+    (err, dbResult) => {
+      if (err) return res.status(500).json({ error: err.message });
 
-            res.json({ id: dbResult.insertId, name, logo: cloudinaryResult.secure_url });
-          }
-        );
-      }
-    );
-
-    result.end(file.buffer);
-  } catch (error) {
-    res.status(500).json({ error: "Upload failed" });
-  }
+      res.json({ id: dbResult.insertId, name, logo: imageUrl });
+    }
+  );
 });
 
 // ✅ ลบพาร์ทเนอร์
