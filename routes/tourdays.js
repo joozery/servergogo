@@ -126,8 +126,8 @@ router.post("/", upload.array("images", 5), (req, res) => {
 
       // ✅ เพิ่มข้อมูลลง MySQL
       db.query(
-        `INSERT INTO tour_days (tour_id, day_number, date,location, description, images)
-         VALUES (?, ?, ?, ?, ?)`,
+        `INSERT INTO tour_days (tour_id, day_number, date, location, description, images)
+         VALUES (?, ?, ?, ?, ?, ?)`,
         [
           tour_id,
           day_number,
