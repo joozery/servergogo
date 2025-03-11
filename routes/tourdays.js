@@ -42,10 +42,10 @@ router.get("/:tour_id", (req, res) => {
     SELECT 
       td.tour_id, 
       td.day_number, 
-      ANY_VALUE(td.date) AS date, 
-      ANY_VALUE(td.location) AS location,
-      ANY_VALUE(td.description) AS description, 
-      ANY_VALUE(td.images) AS images, 
+      td.date, 
+      td.location,
+      td.description, 
+      td.images, 
       COALESCE(
         JSON_ARRAYAGG(
           JSON_OBJECT('time', ts.time, 'activity', ts.activity)
@@ -73,7 +73,6 @@ router.get("/:tour_id", (req, res) => {
     res.json(formattedResults);
   });
 });
-
 
 
 
