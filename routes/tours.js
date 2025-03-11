@@ -32,7 +32,68 @@ router.get("/", (req, res) => {
 });
 
 // ✅ อัปโหลดรูป & PDF ไปยัง Cloudinary และบันทึกลง MySQL
-router.post("/", upload.fields([{ name: "gallery" }, { name: "pdf_file" }]), (req, res) => {
+// router.post("/", upload.fields([{ name: "gallery" }, { name: "pdf_file" }]), (req, res) => {
+//   const {
+//     tour_name,
+//     country_th,
+//     country_en,
+//     price,
+//     highlight,
+//     start_date,
+//     end_date,
+//     duration,
+//     travel_type,
+//     locations,
+//     included,
+//     not_included,
+//     information,
+//     terms_conditions,
+//   } = req.body;
+
+//   if (!tour_name || !country_en || !price || !start_date || !end_date) {
+//     return res.status(400).json({ error: "Missing required fields" });
+//   }
+
+//   // ✅ จัดเก็บรูปแกลเลอรี่
+//   const galleryUrls = req.files["gallery"]
+//     ? req.files["gallery"].map((file) => file.path)
+//     : [];
+
+//   // ✅ จัดเก็บ PDF ไฟล์
+//   const pdfUrl = req.files["pdf_file"] ? req.files["pdf_file"][0].path : null;
+
+//   // ✅ บันทึกข้อมูลลง MySQL
+//   db.query(
+//     `INSERT INTO tours (tour_name, country_th, country_en, price, gallery, highlight, start_date, end_date, duration, travel_type, locations, included, not_included, information, pdf_url, terms_conditions)
+//      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+//     [
+//       tour_name,
+//       country_th,
+//       country_en,
+//       price,
+//       JSON.stringify(galleryUrls),
+//       highlight,
+//       start_date,
+//       end_date,
+//       duration,
+//       travel_type,
+//       locations ? JSON.stringify(locations.split(",")) : null,
+//       included,
+//       not_included,
+//       information,
+//       pdfUrl,
+//       terms_conditions,
+//     ],
+//     (err, dbResult) => {
+//       if (err) return res.status(500).json({ error: err.message });
+
+//       res.json({ id: dbResult.insertId, message: "Tour added successfully!" });
+//     }
+//   );
+// });
+
+// insert 1 photo
+router.post("/", upload.fields([{ name: "image" }, { name: "pdf_file" }]), (req, res) => {
   const {
     tour_name,
     country_th,
@@ -54,24 +115,22 @@ router.post("/", upload.fields([{ name: "gallery" }, { name: "pdf_file" }]), (re
     return res.status(400).json({ error: "Missing required fields" });
   }
 
-  // ✅ จัดเก็บรูปแกลเลอรี่
-  const galleryUrls = req.files["gallery"]
-    ? req.files["gallery"].map((file) => file.path)
-    : [];
+  // ✅ จัดเก็บรูปเดียว
+  const imageUrl = req.files["image"] ? req.files["image"][0].path : null;
 
   // ✅ จัดเก็บ PDF ไฟล์
   const pdfUrl = req.files["pdf_file"] ? req.files["pdf_file"][0].path : null;
 
   // ✅ บันทึกข้อมูลลง MySQL
   db.query(
-    `INSERT INTO tours (tour_name, country_th, country_en, price, gallery, highlight, start_date, end_date, duration, travel_type, locations, included, not_included, information, pdf_url, terms_conditions)
+    `INSERT INTO tours (tour_name, country_th, country_en, price, image, highlight, start_date, end_date, duration, travel_type, locations, included, not_included, information, pdf_url, terms_conditions)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       tour_name,
       country_th,
       country_en,
       price,
-      JSON.stringify(galleryUrls),
+      imageUrl,
       highlight,
       start_date,
       end_date,
@@ -91,6 +150,7 @@ router.post("/", upload.fields([{ name: "gallery" }, { name: "pdf_file" }]), (re
     }
   );
 });
+
 
 // ✅ ลบทัวร์
 router.delete("/:id", (req, res) => {
