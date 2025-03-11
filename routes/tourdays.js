@@ -99,13 +99,10 @@ router.get("/:tour_id", (req, res) => {
 // });
 
 router.post("/", upload.array("images", 5), (req, res) => {
-  const { tour_id, day_number, date, location, description, time_schedule } =
-    req.body;
+  const { tour_id, day_number, date, location, description, time_schedule } = req.body;
 
   if (!tour_id || !day_number) {
-    return res
-      .status(400)
-      .json({ error: "tour_id และ day_number เป็นข้อมูลที่จำเป็น" });
+    return res.status(400).json({ error: "tour_id และ day_number เป็นข้อมูลที่จำเป็น" });
   }
 
   // ✅ ตรวจสอบว่า `tour_id` และ `day_number` มีอยู่แล้วหรือไม่
@@ -116,9 +113,7 @@ router.post("/", upload.array("images", 5), (req, res) => {
       if (err) return res.status(500).json({ error: err.message });
 
       if (results.length > 0) {
-        return res
-          .status(400)
-          .json({ error: "tour_id และ day_number นี้มีอยู่แล้วในระบบ" });
+        return res.status(400).json({ error: "tour_id และ day_number นี้มีอยู่แล้วในระบบ" });
       }
 
       // ✅ ดึง URL ของรูปที่อัปโหลดไป Cloudinary
@@ -136,42 +131,54 @@ router.post("/", upload.array("images", 5), (req, res) => {
           description || "",
           JSON.stringify(imageUrls),
         ],
-        (err, dbResult) => {
+        (err) => {
           if (err) return res.status(500).json({ error: err.message });
 
-          const tourDayId = dbResult.insertId;
+          // ✅ ค้นหา `id` ของ `tour_days` ที่เพิ่งเพิ่มไป
+          db.query(
+            `SELECT id FROM tour_days WHERE tour_id = ? AND day_number = ?`,
+            [tour_id, day_number],
+            (err, dayResult) => {
+              if (err) return res.status(500).json({ error: err.message });
 
-          // ✅ เพิ่ม `time_schedule` หากมี
-          if (time_schedule) {
-            try {
-              const timeData = JSON.parse(time_schedule); // รับข้อมูล JSON จาก Postman
-              const values = timeData.map(({ time, activity }) => [
-                tourDayId,
-                time,
-                activity,
-              ]);
+              if (dayResult.length === 0) {
+                return res.status(400).json({ error: "ไม่พบข้อมูล tour_day_id" });
+              }
 
-              db.query(
-                `INSERT INTO time_schedule (tour_day_id, time, activity) VALUES ?`,
-                [values],
-                (err) => {
-                  if (err) return res.status(500).json({ error: err.message });
-                  res.json({ id: tourDayId, message: "เพิ่มแผนทัวร์สำเร็จ!" });
+              const tourDayId = dayResult[0].id; // ✅ ใช้ id ของ `tour_days`
+
+              // ✅ เพิ่ม `time_schedule` หากมี
+              if (time_schedule) {
+                try {
+                  const timeData = JSON.parse(time_schedule); // รับข้อมูล JSON จาก Postman
+                  const values = timeData.map(({ time, activity }) => [
+                    tourDayId, // ✅ ใช้ id ที่ดึงมาจากฐานข้อมูล
+                    time,
+                    activity,
+                  ]);
+
+                  db.query(
+                    `INSERT INTO time_schedule (tour_day_id, time, activity) VALUES ?`,
+                    [values],
+                    (err) => {
+                      if (err) return res.status(500).json({ error: err.message });
+                      res.json({ id: tourDayId, message: "เพิ่มแผนทัวร์สำเร็จ!" });
+                    }
+                  );
+                } catch (error) {
+                  return res.status(400).json({ error: "รูปแบบ time_schedule ไม่ถูกต้อง" });
                 }
-              );
-            } catch (error) {
-              return res
-                .status(400)
-                .json({ error: "รูปแบบ time_schedule ไม่ถูกต้อง" });
+              } else {
+                res.json({ id: tourDayId, message: "เพิ่มแผนทัวร์สำเร็จ!" });
+              }
             }
-          } else {
-            res.json({ id: tourDayId, message: "เพิ่มแผนทัวร์สำเร็จ!" });
-          }
+          );
         }
       );
     }
   );
 });
+
 
 // ✅ 3. อัปเดตแผนทัวร์ (รองรับอัปโหลดรูปใหม่)
 // router.put("/:id", upload.array("images", 5), (req, res) => {
