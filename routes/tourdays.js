@@ -33,33 +33,114 @@ router.get("/:tour_id", (req, res) => {
 });
 
 // ✅ 2. เพิ่มแผนทัวร์ใหม่ พร้อมอัปโหลดรูปภาพ
-router.post("/", upload.array("images", 5), (req, res) => {
-  const { tour_id, day_number, date, description } = req.body;
+// router.post("/", upload.array("images", 5), (req, res) => {
+//   const { tour_id, day_number, date, description } = req.body;
   
+//   if (!tour_id || !day_number) {
+//     return res.status(400).json({ error: "tour_id และ day_number เป็นข้อมูลที่จำเป็น" });
+//   }
+
+//   // ✅ ดึง URL ของรูปที่อัปโหลดไป Cloudinary
+//   const imageUrls = req.files ? req.files.map(file => file.path) : [];
+
+//   // ✅ เพิ่มข้อมูลลง MySQL
+//   db.query(
+//     `INSERT INTO tour_days (tour_id, day_number, date, description, images)
+//      VALUES (?, ?, ?, ?, ?)`,
+//     [tour_id, day_number, date || null, description || "", JSON.stringify(imageUrls)],
+//     (err, dbResult) => {
+//       if (err) return res.status(500).json({ error: err.message });
+
+//       res.json({ id: dbResult.insertId, message: "เพิ่มแผนทัวร์สำเร็จ!" });
+//     }
+//   );
+// });
+
+router.post("/", upload.array("images", 5), (req, res) => {
+  const { tour_id, day_number, date, description, time_schedule } = req.body;
+
   if (!tour_id || !day_number) {
     return res.status(400).json({ error: "tour_id และ day_number เป็นข้อมูลที่จำเป็น" });
   }
 
-  // ✅ ดึง URL ของรูปที่อัปโหลดไป Cloudinary
-  const imageUrls = req.files ? req.files.map(file => file.path) : [];
-
-  // ✅ เพิ่มข้อมูลลง MySQL
+  // ✅ ตรวจสอบว่า `tour_id` และ `day_number` มีอยู่แล้วหรือไม่
   db.query(
-    `INSERT INTO tour_days (tour_id, day_number, date, description, images)
-     VALUES (?, ?, ?, ?, ?)`,
-    [tour_id, day_number, date || null, description || "", JSON.stringify(imageUrls)],
-    (err, dbResult) => {
+    `SELECT id FROM tour_days WHERE tour_id = ? AND day_number = ?`,
+    [tour_id, day_number],
+    (err, results) => {
       if (err) return res.status(500).json({ error: err.message });
 
-      res.json({ id: dbResult.insertId, message: "เพิ่มแผนทัวร์สำเร็จ!" });
+      if (results.length > 0) {
+        return res.status(400).json({ error: "tour_id และ day_number นี้มีอยู่แล้วในระบบ" });
+      }
+
+      // ✅ ดึง URL ของรูปที่อัปโหลดไป Cloudinary
+      const imageUrls = req.files ? req.files.map(file => file.path) : [];
+
+      // ✅ เพิ่มข้อมูลลง MySQL
+      db.query(
+        `INSERT INTO tour_days (tour_id, day_number, date, description, images)
+         VALUES (?, ?, ?, ?, ?)`,
+        [tour_id, day_number, date || null, description || "", JSON.stringify(imageUrls)],
+        (err, dbResult) => {
+          if (err) return res.status(500).json({ error: err.message });
+
+          const tourDayId = dbResult.insertId;
+
+          // ✅ เพิ่ม `time_schedule` หากมี
+          if (time_schedule) {
+            try {
+              const timeData = JSON.parse(time_schedule); // รับข้อมูล JSON จาก Postman
+              const values = timeData.map(({ time, activity }) => [tourDayId, time, activity]);
+
+              db.query(
+                `INSERT INTO time_schedule (tour_day_id, time, activity) VALUES ?`,
+                [values],
+                (err) => {
+                  if (err) return res.status(500).json({ error: err.message });
+                  res.json({ id: tourDayId, message: "เพิ่มแผนทัวร์สำเร็จ!" });
+                }
+              );
+            } catch (error) {
+              return res.status(400).json({ error: "รูปแบบ time_schedule ไม่ถูกต้อง" });
+            }
+          } else {
+            res.json({ id: tourDayId, message: "เพิ่มแผนทัวร์สำเร็จ!" });
+          }
+        }
+      );
     }
   );
 });
 
+
+
 // ✅ 3. อัปเดตแผนทัวร์ (รองรับอัปโหลดรูปใหม่)
+// router.put("/:id", upload.array("images", 5), (req, res) => {
+//   const { id } = req.params;
+//   const { day_number, date, description } = req.body;
+
+//   // ✅ ดึง URL ของรูปที่อัปโหลดไป Cloudinary
+//   const imageUrls = req.files ? req.files.map(file => file.path) : [];
+
+//   db.query(
+//     `UPDATE tour_days SET 
+//      day_number = ?, 
+//      date = ?, 
+//      description = ?, 
+//      images = ?
+//      WHERE id = ?`,
+//     [day_number, date || null, description || "", JSON.stringify(imageUrls), id],
+//     (err) => {
+//       if (err) return res.status(500).json({ error: err.message });
+//       res.json({ message: "อัปเดตแผนทัวร์สำเร็จ!" });
+//     }
+//   );
+// });
+
 router.put("/:id", upload.array("images", 5), (req, res) => {
   const { id } = req.params;
-  const { day_number, date, description } = req.body;
+  const { day_number, date, description, time_schedule } = req.body;
 
   // ✅ ดึง URL ของรูปที่อัปโหลดไป Cloudinary
   const imageUrls = req.files ? req.files.map(file => file.path) : [];
@@ -74,7 +155,27 @@ router.put("/:id", upload.array("images", 5), (req, res) => {
     [day_number, date || null, description || "", JSON.stringify(imageUrls), id],
     (err) => {
       if (err) return res.status(500).json({ error: err.message });
-      res.json({ message: "อัปเดตแผนทัวร์สำเร็จ!" });
+
+      // ✅ ลบ `time_schedule` เก่าก่อนเพิ่มใหม่
+      db.query(`DELETE FROM time_schedule WHERE tour_day_id = ?`, [id], (err) => {
+        if (err) return res.status(500).json({ error: err.message });
+
+        if (time_schedule) {
+          const timeData = JSON.parse(time_schedule);
+          const values = timeData.map(({ time, activity }) => [id, time, activity]);
+
+          db.query(
+            `INSERT INTO time_schedule (tour_day_id, time, activity) VALUES ?`,
+            [values],
+            (err) => {
+              if (err) return res.status(500).json({ error: err.message });
+              res.json({ message: "อัปเดตแผนทัวร์สำเร็จ!" });
+            }
+          );
+        } else {
+          res.json({ message: "อัปเดตแผนทัวร์สำเร็จ!" });
+        }
+      });
     }
   );
 });
