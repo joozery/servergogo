@@ -24,17 +24,55 @@ const storage = new CloudinaryStorage({
 const upload = multer({ storage });
 
 // ✅ 1. ดึงแผนทัวร์ทั้งหมดของ `tour_id`
+// router.get("/:tour_id", (req, res) => {
+//   const { tour_id } = req.params;
+//   db.query(
+//     "SELECT * FROM tour_days WHERE tour_id = ?",
+//     [tour_id],
+//     (err, results) => {
+//       if (err) return res.status(500).json({ error: err.message });
+//       res.json(results);
+//     }
+//   );
+// });
 router.get("/:tour_id", (req, res) => {
   const { tour_id } = req.params;
-  db.query(
-    "SELECT * FROM tour_days WHERE tour_id = ?",
-    [tour_id],
-    (err, results) => {
-      if (err) return res.status(500).json({ error: err.message });
-      res.json(results);
-    }
-  );
+
+  const sql = `
+    SELECT 
+      td.id AS tour_day_id, 
+      td.tour_id, 
+      td.day_number, 
+      td.date, 
+      td.description, 
+      td.images, 
+      COALESCE(
+        JSON_ARRAYAGG(
+          JSON_OBJECT('time', ts.time, 'activity', ts.activity)
+        ), 
+        '[]'
+      ) AS time_schedule
+    FROM tour_days td
+    LEFT JOIN time_schedule ts ON td.id = ts.tour_day_id
+    WHERE td.tour_id = ?
+    GROUP BY td.id
+    ORDER BY td.day_number;
+  `;
+
+  db.query(sql, [tour_id], (err, results) => {
+    if (err) return res.status(500).json({ error: err.message });
+
+    // ✅ แปลง images ให้เป็น JSON (ถ้ามี)
+    const formattedResults = results.map(row => ({
+      ...row,
+      images: row.images ? JSON.parse(row.images) : [],
+      time_schedule: JSON.parse(row.time_schedule) // ✅ แปลง `time_schedule` เป็น JSON
+    }));
+
+    res.json(formattedResults);
+  });
 });
+
 
 // ✅ 2. เพิ่มแผนทัวร์ใหม่ พร้อมอัปโหลดรูปภาพ
 // router.post("/", upload.array("images", 5), (req, res) => {
