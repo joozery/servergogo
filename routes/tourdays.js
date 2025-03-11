@@ -24,55 +24,55 @@ const storage = new CloudinaryStorage({
 const upload = multer({ storage });
 
 // ✅ 1. ดึงแผนทัวร์ทั้งหมดของ `tour_id`
-// router.get("/:tour_id", (req, res) => {
-//   const { tour_id } = req.params;
-//   db.query(
-//     "SELECT * FROM tour_days WHERE tour_id = ?",
-//     [tour_id],
-//     (err, results) => {
-//       if (err) return res.status(500).json({ error: err.message });
-//       res.json(results);
-//     }
-//   );
-// });
 router.get("/:tour_id", (req, res) => {
   const { tour_id } = req.params;
-
-  const sql = `
-    SELECT 
-      td.tour_id, 
-      td.day_number, 
-      td.date, 
-      td.location,
-      td.description, 
-      td.images, 
-      COALESCE(
-        JSON_ARRAYAGG(
-          JSON_OBJECT('time', ts.time, 'activity', ts.activity)
-        ), 
-        '[]'
-      ) AS time_schedule
-    FROM tour_days td
-    LEFT JOIN time_schedule ts 
-      ON td.tour_id = ts.tour_id AND td.day_number = ts.day_number
-    WHERE td.tour_id = ?
-    GROUP BY td.tour_id, td.day_number
-    ORDER BY td.day_number;
-  `;
-
-  db.query(sql, [tour_id], (err, results) => {
-    if (err) return res.status(500).json({ error: err.message });
-
-    // ✅ แปลง images และ time_schedule ให้เป็น JSON
-    const formattedResults = results.map(row => ({
-      ...row,
-      images: row.images ? JSON.parse(row.images) : [],
-      time_schedule: JSON.parse(row.time_schedule) // ✅ แปลง `time_schedule` เป็น JSON
-    }));
-
-    res.json(formattedResults);
-  });
+  db.query(
+    "SELECT * FROM tour_days WHERE tour_id = ?",
+    [tour_id],
+    (err, results) => {
+      if (err) return res.status(500).json({ error: err.message });
+      res.json(results);
+    }
+  );
 });
+// router.get("/:tour_id", (req, res) => {
+//   const { tour_id } = req.params;
+
+//   const sql = `
+//     SELECT 
+//       td.tour_id, 
+//       td.day_number, 
+//       td.date, 
+//       td.location,
+//       td.description, 
+//       td.images, 
+//       COALESCE(
+//         JSON_ARRAYAGG(
+//           JSON_OBJECT('time', ts.time, 'activity', ts.activity)
+//         ), 
+//         '[]'
+//       ) AS time_schedule
+//     FROM tour_days td
+//     LEFT JOIN time_schedule ts 
+//       ON td.tour_id = ts.tour_id AND td.day_number = ts.day_number
+//     WHERE td.tour_id = ?
+//     GROUP BY td.tour_id, td.day_number
+//     ORDER BY td.day_number;
+//   `;
+
+//   db.query(sql, [tour_id], (err, results) => {
+//     if (err) return res.status(500).json({ error: err.message });
+
+//     // ✅ แปลง images และ time_schedule ให้เป็น JSON
+//     const formattedResults = results.map(row => ({
+//       ...row,
+//       images: row.images ? JSON.parse(row.images) : [],
+//       time_schedule: JSON.parse(row.time_schedule) // ✅ แปลง `time_schedule` เป็น JSON
+//     }));
+
+//     res.json(formattedResults);
+//   });
+// });
 
 
 
