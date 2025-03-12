@@ -178,7 +178,6 @@ router.get("/:tourId", async (req, res) => {
 //     res.status(500).json({ error: error.message });
 //   }
 // });
-const cloudinary = require("../config/cloudinary");
 
 router.post("/", upload.any(), async (req, res) => {
   console.log("📸 รูปภาพที่ได้รับ:", req.files);
