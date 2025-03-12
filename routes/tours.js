@@ -65,8 +65,12 @@ router.get("/:tourId", async (req, res) => {
       const [timeSchedules] = await db.promise().query("SELECT * FROM time_schedule WHERE tour_day_id = ?", [daysResult[i].id]);
       daysResult[i].time_schedule = timeSchedules || []; // ✅ ตรวจสอบว่ามีข้อมูลหรือไม่
 
-      // ✅ แปลง `images` จาก string → JSON array
-      daysResult[i].images = daysResult[i].images ? JSON.parse(daysResult[i].images) : [];
+      // ✅ ตรวจสอบว่า images มีค่าไหม
+      try {
+        daysResult[i].images = daysResult[i].images ? JSON.parse(daysResult[i].images) : [];
+      } catch (error) {
+        daysResult[i].images = []; // ✅ ถ้า JSON.parse() พัง ให้ใช้ array ว่างแทน
+      }
     }
 
     res.json({ tour: tourResult[0], tour_days: daysResult });
