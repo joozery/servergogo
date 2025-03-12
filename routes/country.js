@@ -16,22 +16,22 @@ router.get("/", (req, res) => {
 
 // ✅ เพิ่มประเทศพร้อม Emoji
 router.post("/", (req, res) => {
-  const { name, emoji } = req.body;
+  const { name, name_th, emoji } = req.body;
 
-  if (!name || !emoji) {
+  if (!name || !name_th || !emoji) {
     return res.status(400).json({ error: "Both name and emoji are required" });
   }
 
   db.query(
-    "INSERT INTO countries (name, emoji) VALUES (?, ?)",
-    [name, emoji],
+    "INSERT INTO countries (name,name_th, emoji) VALUES (?, ?, ?)",
+    [name, name_th, emoji],
     (err, result) => {
       if (err) {
         console.error("Insert Error:", err);
         return res.status(500).json({ error: "Failed to add country" });
       }
 
-      res.status(201).json({ id: result.insertId, name, emoji });
+      res.status(201).json({ id: result.insertId, name,name_th, emoji });
     }
   );
 });
