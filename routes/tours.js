@@ -145,7 +145,103 @@ router.get("/:tourId", async (req, res) => {
 //   }
 // );
 // ✅ API: เพิ่มข้อมูลทัวร์, วันเดินทาง และตารางเวลา
-router.post("/", upload.fields([{ name: "image" }, { name: "pdf_file" }]), async (req, res) => {
+// router.post("/", upload.fields([{ name: "image" }, { name: "pdf_file" }]), async (req, res) => {
+//   const {
+//     tour_name,
+//     country_th,
+//     country_en,
+//     price,
+//     start_date,
+//     end_date,
+//     duration,
+//     travel_type,
+//     locations,
+//     included,
+//     not_included,
+//     information,
+//     terms_conditions,
+//   } = req.body;
+
+//   const tourDays = JSON.parse(req.body.tour_days || "[]"); // ✅ แปลง JSON string เป็น Object
+
+//   if (!tour_name || !country_en || !price || !start_date || !end_date) {
+//     return res.status(400).json({ error: "Missing required fields" });
+//   }
+
+//   // ✅ ดึง URL ของรูปและไฟล์ PDF
+//   const imageUrl = req.files["image"] ? req.files["image"][0].path : null;
+//   const pdfUrl = req.files["pdf_file"] ? req.files["pdf_file"][0].path : null;
+
+//   try {
+//     // ✅ 1. บันทึกข้อมูลทัวร์ลง MySQL
+//     const tourInsertQuery = `
+//       INSERT INTO tours (tour_name, country_th, country_en, price, image, start_date, end_date, duration, travel_type, locations, included, not_included, information, pdf_url, terms_conditions)
+//       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+//     `;
+//     const tourValues = [
+//       tour_name,
+//       country_th,
+//       country_en,
+//       price,
+//       imageUrl,
+//       start_date,
+//       end_date,
+//       duration,
+//       travel_type,
+//       locations ? JSON.stringify(locations.split(",")) : null,
+//       included,
+//       not_included,
+//       information,
+//       pdfUrl,
+//       terms_conditions,
+//     ];
+    
+//     const [tourResult] = await db.promise().query(tourInsertQuery, tourValues);
+//     const tourId = tourResult.insertId; // ✅ ได้ tour_id ที่ถูกสร้างใหม่
+
+//     // ✅ 2. บันทึกข้อมูลวันเดินทาง (Tour Days)
+//     for (const dayIndex in tourDays) {
+//       const day = tourDays[dayIndex];
+
+//       // ✅ ดึง URL ของรูปที่อัปโหลด (สูงสุด 4 รูป)
+//       const imageFiles = req.files[`day_images_${dayIndex}`] || []; // ✅ เปลี่ยนเป็น `day_images_x` (ไม่มี [])
+//       const imageUrls = imageFiles.slice(0, 4).map((file) => file.path); // จำกัดที่ 4 รูป
+
+//       const tourDayInsertQuery = `
+//         INSERT INTO tour_days (tour_id, day_number, date, location, description, images)
+//         VALUES (?, ?, ?, ?, ?, ?)
+//       `;
+//       const tourDayValues = [tourId, day.day_number, day.date, day.location, day.description, JSON.stringify(imageUrls)];
+
+//       const [tourDayResult] = await db.promise().query(tourDayInsertQuery, tourDayValues);
+//       const tourDayId = tourDayResult.insertId; // ✅ ได้ tour_day_id ที่ถูกสร้างใหม่
+
+//       // ✅ 3. บันทึกข้อมูลตารางเวลา (Time Schedule)
+//       if (day.time_schedule && day.time_schedule.length > 0) {
+//         const timeScheduleInsertQuery = `
+//           INSERT INTO time_schedule (tour_id, tour_day_id, time, activity, day_number)
+//           VALUES ?
+//         `;
+//         const timeScheduleValues = day.time_schedule.map(({ time, activity }) => [
+//           tourId,
+//           tourDayId,
+//           time,
+//           activity,
+//           day.day_number,
+//         ]);
+
+//         await db.promise().query(timeScheduleInsertQuery, [timeScheduleValues]);
+//       }
+//     }
+
+//     res.json({ tour_id: tourId, message: "บันทึกข้อมูลสำเร็จ!" });
+//   } catch (error) {
+//     res.status(500).json({ error: error.message });
+//   }
+// });
+router.post("/", upload.any(), async (req, res) => {
+  console.log("📸 รูปภาพที่ได้รับ:", req.files); // ✅ Debug เช็คไฟล์ที่ถูกส่งมา
+
   const {
     tour_name,
     country_th,
@@ -162,15 +258,15 @@ router.post("/", upload.fields([{ name: "image" }, { name: "pdf_file" }]), async
     terms_conditions,
   } = req.body;
 
-  const tourDays = JSON.parse(req.body.tour_days || "[]"); // ✅ แปลง JSON string เป็น Object
+  const tourDays = JSON.parse(req.body.tour_days || "[]");
 
   if (!tour_name || !country_en || !price || !start_date || !end_date) {
     return res.status(400).json({ error: "Missing required fields" });
   }
 
   // ✅ ดึง URL ของรูปและไฟล์ PDF
-  const imageUrl = req.files["image"] ? req.files["image"][0].path : null;
-  const pdfUrl = req.files["pdf_file"] ? req.files["pdf_file"][0].path : null;
+  const imageUrl = req.files.find((file) => file.fieldname === "image")?.path || null;
+  const pdfUrl = req.files.find((file) => file.fieldname === "pdf_file")?.path || null;
 
   try {
     // ✅ 1. บันทึกข้อมูลทัวร์ลง MySQL
@@ -195,28 +291,47 @@ router.post("/", upload.fields([{ name: "image" }, { name: "pdf_file" }]), async
       pdfUrl,
       terms_conditions,
     ];
-    
+
     const [tourResult] = await db.promise().query(tourInsertQuery, tourValues);
     const tourId = tourResult.insertId; // ✅ ได้ tour_id ที่ถูกสร้างใหม่
 
-    // ✅ 2. บันทึกข้อมูลวันเดินทาง (Tour Days)
+    // ✅ 2. ดึงรูปภาพของแต่ละวันจาก `req.files`
+    const imagesByDay = {};
+    req.files.forEach((file) => {
+      const match = file.fieldname.match(/day_images_(\d+)/); // ✅ ดึงเลข index ออกมา
+      if (match) {
+        const index = match[1];
+        if (!imagesByDay[index]) imagesByDay[index] = [];
+        imagesByDay[index].push(file.path);
+      }
+    });
+
+    console.log("📸 รูปภาพแยกตามวัน:", imagesByDay); // ✅ Debug
+
+    // ✅ 3. บันทึกข้อมูลวันเดินทาง (Tour Days)
     for (const dayIndex in tourDays) {
       const day = tourDays[dayIndex];
 
-      // ✅ ดึง URL ของรูปที่อัปโหลด (สูงสุด 4 รูป)
-      const imageFiles = req.files[`day_images_${dayIndex}[]`] || [];
-      const imageUrls = imageFiles.slice(0, 4).map((file) => file.path); // จำกัดที่ 4 รูป
+      // ✅ จำกัดอัปโหลดสูงสุด 4 รูป
+      const imageUrls = imagesByDay[dayIndex] ? imagesByDay[dayIndex].slice(0, 4) : [];
 
       const tourDayInsertQuery = `
         INSERT INTO tour_days (tour_id, day_number, date, location, description, images)
         VALUES (?, ?, ?, ?, ?, ?)
       `;
-      const tourDayValues = [tourId, day.day_number, day.date, day.location, day.description, JSON.stringify(imageUrls)];
+      const tourDayValues = [
+        tourId,
+        day.day_number,
+        day.date,
+        day.location,
+        day.description,
+        JSON.stringify(imageUrls),
+      ];
 
       const [tourDayResult] = await db.promise().query(tourDayInsertQuery, tourDayValues);
       const tourDayId = tourDayResult.insertId; // ✅ ได้ tour_day_id ที่ถูกสร้างใหม่
 
-      // ✅ 3. บันทึกข้อมูลตารางเวลา (Time Schedule)
+      // ✅ 4. บันทึกข้อมูลตารางเวลา (Time Schedule)
       if (day.time_schedule && day.time_schedule.length > 0) {
         const timeScheduleInsertQuery = `
           INSERT INTO time_schedule (tour_id, tour_day_id, time, activity, day_number)
@@ -239,6 +354,8 @@ router.post("/", upload.fields([{ name: "image" }, { name: "pdf_file" }]), async
     res.status(500).json({ error: error.message });
   }
 });
+
+
 
 
 // ✅ ลบทัวร์
