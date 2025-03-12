@@ -289,45 +289,40 @@ router.post("/", upload.any(), async (req, res) => {
     const [tourResult] = await db.promise().query(tourInsertQuery, tourValues);
     const tourId = tourResult.insertId;
 
-    // ✅ 2. ดึงรูปภาพจาก `req.files`
+    // ✅ 2. อัปโหลดรูปไปยัง Cloudinary
     const imagesByDay = {};
-    req.files.forEach((file) => {
+    for (const file of req.files) {
       const match = file.fieldname.match(/day_images_(\d+)/);
       if (match) {
         const index = match[1];
         if (!imagesByDay[index]) imagesByDay[index] = [];
-        // 🔥 อัปโหลดไป Cloudinary หรือ S3 แล้วใช้ URL จริง
-        const imageUrl = `https://your-cloud-storage.com/${file.filename}`;
-        imagesByDay[index].push(imageUrl);
-      }
-    });
 
-    console.log("📸 รูปภาพแยกตามวัน:", imagesByDay);
+        // ⏳ อัปโหลดไป Cloudinary
+        const result = await cloudinary.uploader.upload(file.path, {
+          folder: "tour_days",
+        });
+
+        imagesByDay[index].push(result.secure_url); // ✅ ใช้ URL จริงจาก Cloudinary
+      }
+    }
+
+    console.log("📸 รูปภาพที่อัปโหลด:", imagesByDay);
 
     // ✅ 3. บันทึกข้อมูลวันเดินทาง (Tour Days)
     for (const dayIndex in tourDays) {
       const day = tourDays[dayIndex];
 
-      // ✅ รวมรูปเดิม + รูปใหม่
+      // ✅ รวมรูปเดิม + รูปใหม่จาก Cloudinary
       const imageUrls = [
-        ...(day.images || []), // 🔹 URL เดิม
-        ...(imagesByDay[dayIndex] || []), // 🔹 URL ใหม่จาก Cloud
+        ...(day.images || []),
+        ...(imagesByDay[dayIndex] || []),
       ];
 
-      const tourDayInsertQuery = `
-        INSERT INTO tour_days (tour_id, day_number, date, location, description, images)
-        VALUES (?, ?, ?, ?, ?, ?)
-      `;
-      const tourDayValues = [
-        tourId,
-        day.day_number,
-        day.date,
-        day.location,
-        day.description,
-        JSON.stringify(imageUrls),
-      ];
-
-      await db.promise().query(tourDayInsertQuery, tourDayValues);
+      await db.promise().query(
+        `INSERT INTO tour_days (tour_id, day_number, date, location, description, images)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [tourId, day.day_number, day.date, day.location, day.description, JSON.stringify(imageUrls)]
+      );
     }
 
     res.json({ tour_id: tourId, message: "บันทึกข้อมูลสำเร็จ!" });
