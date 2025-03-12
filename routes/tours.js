@@ -240,7 +240,7 @@ router.get("/:tourId", async (req, res) => {
 //   }
 // });
 router.post("/", upload.any(), async (req, res) => {
-  console.log("📸 รูปภาพที่ได้รับ:", req.files); // ✅ Debug เช็คไฟล์ที่ถูกส่งมา
+  console.log("📸 รูปภาพที่ได้รับ:", req.files);
 
   const {
     tour_name,
@@ -264,22 +264,17 @@ router.post("/", upload.any(), async (req, res) => {
     return res.status(400).json({ error: "Missing required fields" });
   }
 
-  // ✅ ดึง URL ของรูปและไฟล์ PDF
-  const imageUrl = req.files.find((file) => file.fieldname === "image")?.path || null;
-  const pdfUrl = req.files.find((file) => file.fieldname === "pdf_file")?.path || null;
-
   try {
     // ✅ 1. บันทึกข้อมูลทัวร์ลง MySQL
     const tourInsertQuery = `
-      INSERT INTO tours (tour_name, country_th, country_en, price, image, start_date, end_date, duration, travel_type, locations, included, not_included, information, pdf_url, terms_conditions)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO tours (tour_name, country_th, country_en, price, start_date, end_date, duration, travel_type, locations, included, not_included, information, terms_conditions)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
     const tourValues = [
       tour_name,
       country_th,
       country_en,
       price,
-      imageUrl,
       start_date,
       end_date,
       duration,
@@ -288,32 +283,36 @@ router.post("/", upload.any(), async (req, res) => {
       included,
       not_included,
       information,
-      pdfUrl,
       terms_conditions,
     ];
 
     const [tourResult] = await db.promise().query(tourInsertQuery, tourValues);
-    const tourId = tourResult.insertId; // ✅ ได้ tour_id ที่ถูกสร้างใหม่
+    const tourId = tourResult.insertId;
 
-    // ✅ 2. ดึงรูปภาพของแต่ละวันจาก `req.files`
+    // ✅ 2. ดึงรูปภาพจาก `req.files`
     const imagesByDay = {};
     req.files.forEach((file) => {
-      const match = file.fieldname.match(/day_images_(\d+)/); // ✅ ดึงเลข index ออกมา
+      const match = file.fieldname.match(/day_images_(\d+)/);
       if (match) {
         const index = match[1];
         if (!imagesByDay[index]) imagesByDay[index] = [];
-        imagesByDay[index].push(file.path);
+        // 🔥 อัปโหลดไป Cloudinary หรือ S3 แล้วใช้ URL จริง
+        const imageUrl = `https://your-cloud-storage.com/${file.filename}`;
+        imagesByDay[index].push(imageUrl);
       }
     });
 
-    console.log("📸 รูปภาพแยกตามวัน:", imagesByDay); // ✅ Debug
+    console.log("📸 รูปภาพแยกตามวัน:", imagesByDay);
 
     // ✅ 3. บันทึกข้อมูลวันเดินทาง (Tour Days)
     for (const dayIndex in tourDays) {
       const day = tourDays[dayIndex];
 
-      // ✅ จำกัดอัปโหลดสูงสุด 4 รูป
-      const imageUrls = imagesByDay[dayIndex] ? imagesByDay[dayIndex].slice(0, 4) : [];
+      // ✅ รวมรูปเดิม + รูปใหม่
+      const imageUrls = [
+        ...(day.images || []), // 🔹 URL เดิม
+        ...(imagesByDay[dayIndex] || []), // 🔹 URL ใหม่จาก Cloud
+      ];
 
       const tourDayInsertQuery = `
         INSERT INTO tour_days (tour_id, day_number, date, location, description, images)
@@ -328,25 +327,7 @@ router.post("/", upload.any(), async (req, res) => {
         JSON.stringify(imageUrls),
       ];
 
-      const [tourDayResult] = await db.promise().query(tourDayInsertQuery, tourDayValues);
-      const tourDayId = tourDayResult.insertId; // ✅ ได้ tour_day_id ที่ถูกสร้างใหม่
-
-      // ✅ 4. บันทึกข้อมูลตารางเวลา (Time Schedule)
-      if (day.time_schedule && day.time_schedule.length > 0) {
-        const timeScheduleInsertQuery = `
-          INSERT INTO time_schedule (tour_id, tour_day_id, time, activity, day_number)
-          VALUES ?
-        `;
-        const timeScheduleValues = day.time_schedule.map(({ time, activity }) => [
-          tourId,
-          tourDayId,
-          time,
-          activity,
-          day.day_number,
-        ]);
-
-        await db.promise().query(timeScheduleInsertQuery, [timeScheduleValues]);
-      }
+      await db.promise().query(tourDayInsertQuery, tourDayValues);
     }
 
     res.json({ tour_id: tourId, message: "บันทึกข้อมูลสำเร็จ!" });
@@ -354,9 +335,6 @@ router.post("/", upload.any(), async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
-
-
-
 
 
 // ✅ ลบทัวร์
