@@ -90,10 +90,23 @@ router.post("/", upload.any(), async (req, res) => {
   }
 
   try {
-    // ✅ 1. บันทึกข้อมูลทัวร์ลง MySQL
+    // ✅ 1. ตรวจสอบว่าได้รับ `image` หรือไม่
+    let tourImageUrl = null;
+    const tourImageFile = req.files.find((file) => file.fieldname === "image");
+    if (tourImageFile) {
+      // ⏳ อัปโหลดไป Cloudinary
+      const result = await cloudinary.uploader.upload(tourImageFile.path, {
+        folder: "tours",
+      });
+      tourImageUrl = result.secure_url;
+    } else {
+      console.log("⚠️ ไม่พบรูป `image` ใน req.files");
+    }
+
+    // ✅ 2. บันทึกข้อมูลทัวร์ลง MySQL
     const tourInsertQuery = `
-      INSERT INTO tours (tour_name, country_th, country_en, price, start_date, end_date, duration, travel_type, locations, included, not_included, information, terms_conditions)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO tours (tour_name, country_th, country_en, price, start_date, end_date, duration, travel_type, locations, included, not_included, information, terms_conditions, image)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
     const tourValues = [
       tour_name,
@@ -109,12 +122,13 @@ router.post("/", upload.any(), async (req, res) => {
       not_included,
       information,
       terms_conditions,
+      tourImageUrl, // ✅ บันทึก URL ของรูป `tour`
     ];
 
     const [tourResult] = await db.promise().query(tourInsertQuery, tourValues);
     const tourId = tourResult.insertId;
 
-    // ✅ 2. อัปโหลดรูปไปยัง Cloudinary
+    // ✅ 3. อัปโหลดรูปไปยัง Cloudinary (วันเดินทาง)
     const imagesByDay = {};
     for (const file of req.files) {
       const match = file.fieldname.match(/day_images_(\d+)/);
@@ -133,15 +147,24 @@ router.post("/", upload.any(), async (req, res) => {
 
     console.log("📸 รูปภาพที่อัปโหลด:", imagesByDay);
 
-    // ✅ 3. บันทึกข้อมูลวันเดินทาง (Tour Days)
+    // ✅ 4. บันทึกข้อมูลวันเดินทาง (Tour Days)
     for (const dayIndex in tourDays) {
       const day = tourDays[dayIndex];
 
+      // ✅ ตรวจสอบว่ามี `images` อยู่แล้วหรือไม่
+      let existingImages = [];
+      if (typeof day.images === "string") {
+        try {
+          existingImages = JSON.parse(day.images);
+        } catch (error) {
+          console.error("❌ รูปของวันเดินทางไม่ใช่ JSON ที่ถูกต้อง:", day.images);
+        }
+      } else if (Array.isArray(day.images)) {
+        existingImages = day.images;
+      }
+
       // ✅ รวมรูปเดิม + รูปใหม่จาก Cloudinary
-      const imageUrls = [
-        ...(day.images || []),
-        ...(imagesByDay[dayIndex] || []),
-      ];
+      const imageUrls = [...existingImages, ...(imagesByDay[dayIndex] || [])];
 
       await db.promise().query(
         `INSERT INTO tour_days (tour_id, day_number, date, location, description, images)
@@ -171,7 +194,6 @@ router.put("/:tourId", upload.any(), async (req, res) => {
   console.log("📸 รูปภาพที่ได้รับ:", req.files);
 
   const { tourId } = req.params;
-
   const {
     tour_name,
     country_th,
@@ -190,14 +212,36 @@ router.put("/:tourId", upload.any(), async (req, res) => {
 
   const tourDays = JSON.parse(req.body.tour_days || "[]");
 
-  if (!tour_name || !country_en || !price || !start_date || !end_date) {
-    return res.status(400).json({ error: "Missing required fields" });
-  }
-
   try {
-    // ✅ 1. อัปเดตข้อมูลทัวร์หลัก
+    // ✅ 1. ดึงข้อมูล `tour` เก่าจาก MySQL
+    const [existingTour] = await db.promise().query(
+      "SELECT image FROM tours WHERE id = ?",
+      [tourId]
+    );
+    const oldTourImage = existingTour.length > 0 ? existingTour[0].image : null;
+
+    // ✅ 2. อัปโหลดรูปใหม่ (ถ้ามี)
+    let tourImageUrl = oldTourImage; // ใช้รูปเก่าโดยเริ่มต้น
+    const tourImageFile = req.files.find((file) => file.fieldname === "image");
+
+    if (tourImageFile) {
+      // ⏳ อัปโหลดไป Cloudinary
+      const result = await cloudinary.uploader.upload(tourImageFile.path, {
+        folder: "tours",
+      });
+      tourImageUrl = result.secure_url; // ✅ ใช้ URL ใหม่จาก Cloudinary
+
+      // ✅ ลบรูปเก่าออกจาก Cloudinary (ถ้ามี)
+      if (oldTourImage) {
+        const publicId = oldTourImage.split("/").pop().split(".")[0]; // ตัด path ออก
+        await cloudinary.uploader.destroy(`tours/${publicId}`);
+      }
+    }
+
+    // ✅ 3. อัปเดตข้อมูลทัวร์
     const updateTourQuery = `
-      UPDATE tours SET tour_name = ?, country_th = ?, country_en = ?, price = ?, start_date = ?, end_date = ?, duration = ?, travel_type = ?, locations = ?, included = ?, not_included = ?, information = ?, terms_conditions = ?
+      UPDATE tours 
+      SET tour_name = ?, country_th = ?, country_en = ?, price = ?, start_date = ?, end_date = ?, duration = ?, travel_type = ?, locations = ?, included = ?, not_included = ?, information = ?, terms_conditions = ?, image = ?
       WHERE id = ?
     `;
     const updateTourValues = [
@@ -214,11 +258,12 @@ router.put("/:tourId", upload.any(), async (req, res) => {
       not_included,
       information,
       terms_conditions,
+      tourImageUrl, // ✅ ตำแหน่งที่ถูกต้อง
       tourId,
     ];
     await db.promise().query(updateTourQuery, updateTourValues);
 
-    // ✅ 2. อัปโหลดรูปใหม่ไปยัง Cloudinary
+    // ✅ 4. อัปโหลดรูปใหม่ของวันเดินทางไปยัง Cloudinary
     const imagesByDay = {};
     for (const file of req.files) {
       const match = file.fieldname.match(/day_images_(\d+)/);
@@ -235,11 +280,16 @@ router.put("/:tourId", upload.any(), async (req, res) => {
       }
     }
 
-    console.log("📸 รูปภาพที่อัปโหลด:", imagesByDay);
+    console.log("📸 รูปภาพวันเดินทางที่อัปโหลดใหม่:", imagesByDay);
 
-    // ✅ 3. อัปเดตข้อมูลวันเดินทาง (Tour Days)
+    // ✅ 5. อัปเดตข้อมูลวันเดินทาง (`tour_days`)
     for (const dayIndex in tourDays) {
       const day = tourDays[dayIndex];
+
+      // ✅ ถ้า `day.images` เป็น String → แปลงเป็น Array
+      if (typeof day.images === "string") {
+        day.images = JSON.parse(day.images);
+      }
 
       // ✅ รวมรูปเดิม + รูปใหม่จาก Cloudinary
       const imageUrls = [
@@ -247,19 +297,32 @@ router.put("/:tourId", upload.any(), async (req, res) => {
         ...(imagesByDay[dayIndex] || []),
       ];
 
-      // 🔥 เช็คว่า `tour_day_id` มีอยู่แล้วหรือยัง
       if (day.id) {
-        // ✅ อัปเดตข้อมูลถ้าวันนั้นมีอยู่แล้ว
+        // ✅ อัปเดตวันเดินทางถ้ามีอยู่แล้ว
         await db.promise().query(
           `UPDATE tour_days SET day_number = ?, date = ?, location = ?, description = ?, images = ? WHERE id = ?`,
-          [day.day_number, day.date, day.location, day.description, JSON.stringify(imageUrls), day.id]
+          [
+            day.day_number,
+            day.date,
+            day.location,
+            day.description,
+            JSON.stringify(imageUrls),
+            day.id,
+          ]
         );
       } else {
-        // ✅ เพิ่มข้อมูลใหม่ถ้าวันนั้นยังไม่มี
+        // ✅ เพิ่มวันเดินทางใหม่ถ้ายังไม่มี
         await db.promise().query(
           `INSERT INTO tour_days (tour_id, day_number, date, location, description, images)
            VALUES (?, ?, ?, ?, ?, ?)`,
-          [tourId, day.day_number, day.date, day.location, day.description, JSON.stringify(imageUrls)]
+          [
+            tourId,
+            day.day_number,
+            day.date,
+            day.location,
+            day.description,
+            JSON.stringify(imageUrls),
+          ]
         );
       }
     }
