@@ -24,11 +24,34 @@ const storage = new CloudinaryStorage({
 const upload = multer({ storage });
 
 // ✅ ดึงข้อมูลทัวร์ทั้งหมด
-router.get("/", (req, res) => {
-  db.query("SELECT * FROM tours", (err, results) => {
-    if (err) return res.status(500).json({ error: err.message });
-    res.json(results);
-  });
+// router.get("/", (req, res) => {
+//   db.query("SELECT * FROM tours", (err, results) => {
+//     if (err) return res.status(500).json({ error: err.message });
+//     res.json(results);
+//   });
+// });
+router.get("/:tourId", async (req, res) => {
+  const tourId = req.params.tourId;
+
+  try {
+    // ✅ 1. ดึงข้อมูลทัวร์
+    const [tourResult] = await db.promise().query("SELECT * FROM tours WHERE id = ?", [tourId]);
+    if (tourResult.length === 0) return res.status(404).json({ error: "ไม่พบข้อมูลทัวร์" });
+
+    // ✅ 2. ดึงข้อมูลวันเดินทางที่เกี่ยวข้อง
+    const [daysResult] = await db.promise().query("SELECT * FROM tour_days WHERE tour_id = ?", [tourId]);
+
+    // ✅ 3. ดึงข้อมูลตารางเวลาแต่ละวัน
+    for (let i = 0; i < daysResult.length; i++) {
+      const [timeSchedules] = await db.promise().query("SELECT * FROM time_schedule WHERE tour_day_id = ?", [daysResult[i].id]);
+      daysResult[i].time_schedule = timeSchedules;
+    }
+
+    // ✅ ส่งข้อมูลกลับไปที่ Frontend
+    res.json({ tour: tourResult[0], tour_days: daysResult });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
 });
 
 // ✅ อัปโหลดรูป & PDF ไปยัง Cloudinary และบันทึกลง MySQL
