@@ -145,7 +145,7 @@ router.get("/:tourId", async (req, res) => {
 //   }
 // );
 // ✅ API: เพิ่มข้อมูลทัวร์, วันเดินทาง และตารางเวลา
-router.post("/", upload.fields([{ name: "image" }, { name: "pdf_file" }, { name: "day_images" }]), async (req, res) => {
+router.post("/", upload.fields([{ name: "image" }, { name: "pdf_file" }]), async (req, res) => {
   const {
     tour_name,
     country_th,
@@ -204,14 +204,14 @@ router.post("/", upload.fields([{ name: "image" }, { name: "pdf_file" }, { name:
       const day = tourDays[dayIndex];
 
       // ✅ ดึง URL ของรูปที่อัปโหลด (สูงสุด 4 รูป)
-      const imageFiles = req.files[`day_images_${dayIndex}`] || [];
-      const imageDayUrls = imageFiles.slice(0, 4).map((file) => file.path); // จำกัดที่ 4 รูป
+      const imageFiles = req.files[`day_images_${dayIndex}[]`] || [];
+      const imageUrls = imageFiles.slice(0, 4).map((file) => file.path); // จำกัดที่ 4 รูป
 
       const tourDayInsertQuery = `
         INSERT INTO tour_days (tour_id, day_number, date, location, description, images)
         VALUES (?, ?, ?, ?, ?, ?)
       `;
-      const tourDayValues = [tourId, day.day_number, day.date, day.location, day.description, JSON.stringify(imageDayUrls)];
+      const tourDayValues = [tourId, day.day_number, day.date, day.location, day.description, JSON.stringify(imageUrls)];
 
       const [tourDayResult] = await db.promise().query(tourDayInsertQuery, tourDayValues);
       const tourDayId = tourDayResult.insertId; // ✅ ได้ tour_day_id ที่ถูกสร้างใหม่
