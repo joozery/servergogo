@@ -419,7 +419,8 @@ router.put("/:tourId", upload.fields([{ name: "image" }, { name: "pdf_file" }]),
     ];
     await db.promise().query(updateTourQuery, updateTourValues);
 
-    // ✅ ลบวันเดินทางเก่า
+    // ✅ ลบวันเดินทางเก่า และ ตารางเวลาเก่า
+    await db.promise().query("DELETE FROM time_schedule WHERE tour_id = ?", [tourId]);
     await db.promise().query("DELETE FROM tour_days WHERE tour_id = ?", [tourId]);
 
     // ✅ เพิ่มวันเดินทางใหม่
@@ -428,6 +429,20 @@ router.put("/:tourId", upload.fields([{ name: "image" }, { name: "pdf_file" }]),
         `INSERT INTO tour_days (tour_id, day_number, date, location, description) VALUES (?, ?, ?, ?, ?)`,
         [tourId, day.day_number, day.date, day.location, day.description]
       );
+
+      const tourDayId = result.insertId; // ✅ ได้ tour_day_id ใหม่
+
+      // ✅ เพิ่มตารางเวลาใหม่
+      if (day.time_schedule && day.time_schedule.length > 0) {
+        const timeScheduleInsertQuery = `
+          INSERT INTO time_schedule (tour_id, tour_day_id, time, activity) VALUES ?
+        `;
+        const timeScheduleValues = day.time_schedule.map(({ time, activity }) => [
+          tourId, tourDayId, time, activity
+        ]);
+
+        await db.promise().query(timeScheduleInsertQuery, [timeScheduleValues]);
+      }
     }
 
     res.json({ message: "อัปเดตข้อมูลสำเร็จ!" });
@@ -435,6 +450,7 @@ router.put("/:tourId", upload.fields([{ name: "image" }, { name: "pdf_file" }]),
     res.status(500).json({ error: error.message });
   }
 });
+
 
 
 
