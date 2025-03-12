@@ -165,7 +165,7 @@ router.post("/", upload.fields([{ name: "image" }, { name: "pdf_file" }]), async
       // ✅ 3. บันทึกข้อมูลตารางเวลา (Time Schedule)
       if (day.time_schedule && day.time_schedule.length > 0) {
         const timeScheduleInsertQuery = `
-          INSERT INTO time_schedule (tour_id, tour_day_id, time, activity)
+          INSERT INTO time_schedule (tour_id, tour_day_id, time, activity, day_number)
           VALUES ?
         `;
         const timeScheduleValues = day.time_schedule.map(({ time, activity }) => [
@@ -173,6 +173,7 @@ router.post("/", upload.fields([{ name: "image" }, { name: "pdf_file" }]), async
           tourDayId,
           time,
           activity,
+          day.day_number,
         ]);
 
         await db.promise().query(timeScheduleInsertQuery, [timeScheduleValues]);
@@ -274,93 +275,144 @@ router.delete("/:id", (req, res) => {
 //   }
 // );
 
-router.put(
-  "/:id",
-  upload.fields([{ name: "image" }, { name: "pdf_file" }]),
-  (req, res) => {
-    const { id } = req.params;
-    const {
-      tour_name,
-      country_th,
-      country_en,
-      price,
-      highlight,
-      start_date,
-      end_date,
-      duration,
-      travel_type,
-      locations,
-      included,
-      not_included,
-      information,
-      terms_conditions,
-    } = req.body;
+// router.put(
+//   "/:id",
+//   upload.fields([{ name: "image" }, { name: "pdf_file" }]),
+//   (req, res) => {
+//     const { id } = req.params;
+//     const {
+//       tour_name,
+//       country_th,
+//       country_en,
+//       price,
+//       highlight,
+//       start_date,
+//       end_date,
+//       duration,
+//       travel_type,
+//       locations,
+//       included,
+//       not_included,
+//       information,
+//       terms_conditions,
+//     } = req.body;
 
-    if (!tour_name || !country_en || !price || !start_date || !end_date) {
-      return res.status(400).json({ error: "Missing required fields" });
+//     if (!tour_name || !country_en || !price || !start_date || !end_date) {
+//       return res.status(400).json({ error: "Missing required fields" });
+//     }
+
+//     // ✅ ตรวจสอบว่ามีไฟล์อัปโหลดใหม่หรือไม่
+//     const imageUrl = req.files["image"] ? req.files["image"][0].path : null;
+//     const pdfUrl = req.files["pdf_file"] ? req.files["pdf_file"][0].path : null;
+
+//     // ✅ โหลดค่าปัจจุบันจากฐานข้อมูล
+//     const getExistingData = `SELECT image, pdf_url FROM tours WHERE id = ?`;
+//     db.query(getExistingData, [id], (err, results) => {
+//       if (err) return res.status(500).json({ error: err.message });
+
+//       if (results.length === 0) {
+//         return res.status(404).json({ error: "Tour not found" });
+//       }
+
+//       // ✅ ใช้ค่าปัจจุบันถ้าไม่มีไฟล์ใหม่
+//       const existingImage = results[0].image;
+//       const existingPdf = results[0].pdf_url;
+
+//       const finalImageUrl = imageUrl || existingImage;
+//       const finalPdfUrl = pdfUrl || existingPdf;
+
+//       // ✅ คำสั่ง SQL สำหรับอัปเดต
+//       const sql = `
+//         UPDATE tours SET 
+//           tour_name = ?, country_th = ?, country_en = ?, price = ?, 
+//           image = ?, 
+//           highlight = ?, start_date = ?, end_date = ?, duration = ?, 
+//           travel_type = ?, locations = ?, included = ?, 
+//           not_included = ?, information = ?, 
+//           pdf_url = ?, 
+//           terms_conditions = ? 
+//         WHERE id = ?`;
+
+//       db.query(
+//         sql,
+//         [
+//           tour_name,
+//           country_th,
+//           country_en,
+//           price,
+//           finalImageUrl, // ✅ ใช้ไฟล์ใหม่ หรือค่าเดิม
+//           highlight,
+//           start_date,
+//           end_date,
+//           duration,
+//           travel_type,
+//           locations ? JSON.stringify(locations.split(",")) : null,
+//           included,
+//           not_included,
+//           information,
+//           finalPdfUrl, // ✅ ใช้ไฟล์ใหม่ หรือค่าเดิม
+//           terms_conditions,
+//           id,
+//         ],
+//         (err, result) => {
+//           if (err) return res.status(500).json({ error: err.message });
+//           res.json({ message: "Tour updated successfully!" });
+//         }
+//       );
+//     });
+//   }
+// );
+router.put("/:tourId", upload.fields([{ name: "image" }, { name: "pdf_file" }]), async (req, res) => {
+  const tourId = req.params.tourId;
+  const {
+    tour_name,
+    country_th,
+    country_en,
+    price,
+    start_date,
+    end_date,
+    duration,
+    travel_type,
+    locations,
+    included,
+    not_included,
+    information,
+    terms_conditions,
+  } = req.body;
+
+  const tourDays = JSON.parse(req.body.tour_days || "[]");
+  const imageUrl = req.files["image"] ? req.files["image"][0].path : null;
+  const pdfUrl = req.files["pdf_file"] ? req.files["pdf_file"][0].path : null;
+
+  try {
+    // ✅ อัปเดตข้อมูลทัวร์
+    const updateTourQuery = `
+      UPDATE tours SET tour_name = ?, country_th = ?, country_en = ?, price = ?, image = ?, start_date = ?, end_date = ?, duration = ?, travel_type = ?, locations = ?, included = ?, not_included = ?, information = ?, pdf_url = ?, terms_conditions = ?
+      WHERE id = ?
+    `;
+    const updateTourValues = [
+      tour_name, country_th, country_en, price, imageUrl, start_date, end_date, duration, travel_type,
+      locations, included, not_included, information, pdfUrl, terms_conditions, tourId
+    ];
+    await db.promise().query(updateTourQuery, updateTourValues);
+
+    // ✅ ลบวันเดินทางเก่า
+    await db.promise().query("DELETE FROM tour_days WHERE tour_id = ?", [tourId]);
+
+    // ✅ เพิ่มวันเดินทางใหม่
+    for (const day of tourDays) {
+      const [result] = await db.promise().query(
+        `INSERT INTO tour_days (tour_id, day_number, date, location, description) VALUES (?, ?, ?, ?, ?)`,
+        [tourId, day.day_number, day.date, day.location, day.description]
+      );
     }
 
-    // ✅ ตรวจสอบว่ามีไฟล์อัปโหลดใหม่หรือไม่
-    const imageUrl = req.files["image"] ? req.files["image"][0].path : null;
-    const pdfUrl = req.files["pdf_file"] ? req.files["pdf_file"][0].path : null;
-
-    // ✅ โหลดค่าปัจจุบันจากฐานข้อมูล
-    const getExistingData = `SELECT image, pdf_url FROM tours WHERE id = ?`;
-    db.query(getExistingData, [id], (err, results) => {
-      if (err) return res.status(500).json({ error: err.message });
-
-      if (results.length === 0) {
-        return res.status(404).json({ error: "Tour not found" });
-      }
-
-      // ✅ ใช้ค่าปัจจุบันถ้าไม่มีไฟล์ใหม่
-      const existingImage = results[0].image;
-      const existingPdf = results[0].pdf_url;
-
-      const finalImageUrl = imageUrl || existingImage;
-      const finalPdfUrl = pdfUrl || existingPdf;
-
-      // ✅ คำสั่ง SQL สำหรับอัปเดต
-      const sql = `
-        UPDATE tours SET 
-          tour_name = ?, country_th = ?, country_en = ?, price = ?, 
-          image = ?, 
-          highlight = ?, start_date = ?, end_date = ?, duration = ?, 
-          travel_type = ?, locations = ?, included = ?, 
-          not_included = ?, information = ?, 
-          pdf_url = ?, 
-          terms_conditions = ? 
-        WHERE id = ?`;
-
-      db.query(
-        sql,
-        [
-          tour_name,
-          country_th,
-          country_en,
-          price,
-          finalImageUrl, // ✅ ใช้ไฟล์ใหม่ หรือค่าเดิม
-          highlight,
-          start_date,
-          end_date,
-          duration,
-          travel_type,
-          locations ? JSON.stringify(locations.split(",")) : null,
-          included,
-          not_included,
-          information,
-          finalPdfUrl, // ✅ ใช้ไฟล์ใหม่ หรือค่าเดิม
-          terms_conditions,
-          id,
-        ],
-        (err, result) => {
-          if (err) return res.status(500).json({ error: err.message });
-          res.json({ message: "Tour updated successfully!" });
-        }
-      );
-    });
+    res.json({ message: "อัปเดตข้อมูลสำเร็จ!" });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
   }
-);
+});
+
 
 
 module.exports = router;
