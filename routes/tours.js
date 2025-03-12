@@ -24,6 +24,24 @@ const storage = new CloudinaryStorage({
 const upload = multer({ storage });
 
 // ✅ ดึงข้อมูลทัวร์ทั้งหมด
+router.get("/", async (req, res) => {
+  try {
+    // 🔹 ดึงข้อมูล Tours ทั้งหมดจากฐานข้อมูล
+    const [tours] = await db.promise().query(
+      `SELECT id, tour_name, country_th, country_en, price, start_date, end_date, duration, travel_type, locations, image 
+       FROM tours 
+       ORDER BY start_date DESC`
+    );
+
+    // 🔹 ส่งข้อมูลเป็น JSON
+    res.json({ tours });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+
+// ✅ ดึงข้อมูลทัวร์แบบ id
 router.get("/:tourId", async (req, res) => {
   const { tourId } = req.params;
 
@@ -61,123 +79,6 @@ router.get("/:tourId", async (req, res) => {
   }
 });
 
-
-
-// ✅ อัปโหลดรูป & PDF ไปยัง Cloudinary และบันทึกลง MySQL
-// router.post("/", upload.any(), async (req, res) => {
-//   console.log("📸 รูปภาพที่ได้รับ:", req.files);
-
-//   const {
-//     tour_name,
-//     country_th,
-//     country_en,
-//     price,
-//     start_date,
-//     end_date,
-//     duration,
-//     travel_type,
-//     locations,
-//     included,
-//     not_included,
-//     information,
-//     terms_conditions,
-//   } = req.body;
-
-//   const tourDays = JSON.parse(req.body.tour_days || "[]");
-
-//   if (!tour_name || !country_en || !price || !start_date || !end_date) {
-//     return res.status(400).json({ error: "Missing required fields" });
-//   }
-
-//   try {
-//     // ✅ 1. ตรวจสอบว่าได้รับ `image` หรือไม่
-//     let tourImageUrl = null;
-//     const tourImageFile = req.files.find((file) => file.fieldname === "image");
-//     if (tourImageFile) {
-//       // ⏳ อัปโหลดไป Cloudinary
-//       const result = await cloudinary.uploader.upload(tourImageFile.path, {
-//         folder: "tours",
-//       });
-//       tourImageUrl = result.secure_url;
-//     } else {
-//       console.log("⚠️ ไม่พบรูป `image` ใน req.files");
-//     }
-
-//     // ✅ 2. บันทึกข้อมูลทัวร์ลง MySQL
-//     const tourInsertQuery = `
-//       INSERT INTO tours (tour_name, country_th, country_en, price, start_date, end_date, duration, travel_type, locations, included, not_included, information, terms_conditions, image)
-//       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-//     `;
-//     const tourValues = [
-//       tour_name,
-//       country_th,
-//       country_en,
-//       price,
-//       start_date,
-//       end_date,
-//       duration,
-//       travel_type,
-//       locations ? JSON.stringify(locations.split(",")) : null,
-//       included,
-//       not_included,
-//       information,
-//       terms_conditions,
-//       tourImageUrl, // ✅ บันทึก URL ของรูป `tour`
-//     ];
-
-//     const [tourResult] = await db.promise().query(tourInsertQuery, tourValues);
-//     const tourId = tourResult.insertId;
-
-//     // ✅ 3. อัปโหลดรูปไปยัง Cloudinary (วันเดินทาง)
-//     const imagesByDay = {};
-//     for (const file of req.files) {
-//       const match = file.fieldname.match(/day_images_(\d+)/);
-//       if (match) {
-//         const index = match[1];
-//         if (!imagesByDay[index]) imagesByDay[index] = [];
-
-//         // ⏳ อัปโหลดไป Cloudinary
-//         const result = await cloudinary.uploader.upload(file.path, {
-//           folder: "tour_days",
-//         });
-
-//         imagesByDay[index].push(result.secure_url); // ✅ ใช้ URL จริงจาก Cloudinary
-//       }
-//     }
-
-//     console.log("📸 รูปภาพที่อัปโหลด:", imagesByDay);
-
-//     // ✅ 4. บันทึกข้อมูลวันเดินทาง (Tour Days)
-//     for (const dayIndex in tourDays) {
-//       const day = tourDays[dayIndex];
-
-//       // ✅ ตรวจสอบว่ามี `images` อยู่แล้วหรือไม่
-//       let existingImages = [];
-//       if (typeof day.images === "string") {
-//         try {
-//           existingImages = JSON.parse(day.images);
-//         } catch (error) {
-//           console.error("❌ รูปของวันเดินทางไม่ใช่ JSON ที่ถูกต้อง:", day.images);
-//         }
-//       } else if (Array.isArray(day.images)) {
-//         existingImages = day.images;
-//       }
-
-//       // ✅ รวมรูปเดิม + รูปใหม่จาก Cloudinary
-//       const imageUrls = [...existingImages, ...(imagesByDay[dayIndex] || [])];
-
-//       await db.promise().query(
-//         `INSERT INTO tour_days (tour_id, day_number, date, location, description, images)
-//          VALUES (?, ?, ?, ?, ?, ?)`,
-//         [tourId, day.day_number, day.date, day.location, day.description, JSON.stringify(imageUrls)]
-//       );
-//     }
-
-//     res.json({ tour_id: tourId, message: "บันทึกข้อมูลสำเร็จ!" });
-//   } catch (error) {
-//     res.status(500).json({ error: error.message });
-//   }
-// });
 
 router.post("/", upload.any(), async (req, res) => {
   console.log("📸 รูปภาพที่ได้รับ:", req.files);
