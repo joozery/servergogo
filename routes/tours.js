@@ -85,8 +85,7 @@ router.post("/", upload.any(), async (req, res) => {
 
   const {
     tour_name,
-    country_th,
-    country_en,
+    country_id,
     price,
     start_date,
     end_date,
@@ -101,7 +100,7 @@ router.post("/", upload.any(), async (req, res) => {
 
   const tourDays = JSON.parse(req.body.tour_days || "[]");
 
-  if (!tour_name || !country_en || !price || !start_date || !end_date) {
+  if (!tour_name || !country_id || !price || !start_date || !end_date) {
     return res.status(400).json({ error: "Missing required fields" });
   }
 
@@ -120,13 +119,12 @@ router.post("/", upload.any(), async (req, res) => {
 
     // ✅ 2. บันทึกข้อมูลทัวร์ลง MySQL
     const tourInsertQuery = `
-      INSERT INTO tours (tour_name, country_th, country_en, price, start_date, end_date, duration, travel_type, locations, included, not_included, information, terms_conditions, image)
+      INSERT INTO tours (tour_name, country_id, price, start_date, end_date, duration, travel_type, locations, included, not_included, information, terms_conditions, image)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
     const tourValues = [
       tour_name,
-      country_th,
-      country_en,
+      country_id,
       price,
       start_date,
       end_date,
@@ -229,8 +227,7 @@ router.put("/:tourId", upload.any(), async (req, res) => {
   const { tourId } = req.params;
   const {
     tour_name,
-    country_th,
-    country_en,
+    country_id,
     price,
     start_date,
     end_date,
@@ -269,13 +266,12 @@ router.put("/:tourId", upload.any(), async (req, res) => {
     // ✅ 3. อัปเดตข้อมูลทัวร์
     const updateTourQuery = `
       UPDATE tours 
-      SET tour_name = ?, country_th = ?, country_en = ?, price = ?, start_date = ?, end_date = ?, duration = ?, travel_type = ?, locations = ?, included = ?, not_included = ?, information = ?, terms_conditions = ?, image = ?
+      SET tour_name = ?, country_id = ?, price = ?, start_date = ?, end_date = ?, duration = ?, travel_type = ?, locations = ?, included = ?, not_included = ?, information = ?, terms_conditions = ?, image = ?
       WHERE id = ?
     `;
     const updateTourValues = [
       tour_name,
-      country_th,
-      country_en,
+      country_id,
       price,
       start_date,
       end_date,
