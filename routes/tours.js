@@ -38,13 +38,21 @@ router.get("/:tourId", async (req, res) => {
     // ✅ ดึงข้อมูลวันเดินทาง
     const [tourDays] = await db.promise().query("SELECT * FROM tour_days WHERE tour_id = ? ORDER BY day_number", [tourId]);
 
-    // ✅ ดึงข้อมูลตารางเวลา สำหรับแต่ละวัน
+    // ✅ ดึงข้อมูลตารางเวลา และตรวจสอบ `images`
     for (let i = 0; i < tourDays.length; i++) {
       const [timeSchedules] = await db.promise().query("SELECT * FROM time_schedule WHERE tour_day_id = ?", [tourDays[i].id]);
       tourDays[i].time_schedule = timeSchedules;
 
-      // ✅ แปลง `images` จาก JSON string เป็น Array (ถ้ามี)
-      tourDays[i].images = tourDays[i].images ? JSON.parse(tourDays[i].images) : [];
+      // ✅ แปลง `images` เป็น Array (ถ้ายังไม่ใช่)
+      if (typeof tourDays[i].images === "string") {
+        try {
+          tourDays[i].images = JSON.parse(tourDays[i].images); // ✅ แปลงเป็น JSON Array
+        } catch (error) {
+          tourDays[i].images = tourDays[i].images ? [tourDays[i].images] : []; // ✅ ถ้า error ให้ใส่เป็น Array
+        }
+      } else if (!Array.isArray(tourDays[i].images)) {
+        tourDays[i].images = [];
+      }
     }
 
     res.json({ tour, tour_days: tourDays });
@@ -52,6 +60,7 @@ router.get("/:tourId", async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
+
 
 
 // ✅ อัปโหลดรูป & PDF ไปยัง Cloudinary และบันทึกลง MySQL
