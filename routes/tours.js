@@ -32,70 +32,159 @@ router.get("/", (req, res) => {
 });
 
 // ✅ อัปโหลดรูป & PDF ไปยัง Cloudinary และบันทึกลง MySQL
-router.post(
-  "/",
-  upload.fields([{ name: "image" }, { name: "pdf_file" }]),
-  (req, res) => {
-    const {
+// router.post(
+//   "/",
+//   upload.fields([{ name: "image" }, { name: "pdf_file" }]),
+//   (req, res) => {
+//     const {
+//       tour_name,
+//       country_th,
+//       country_en,
+//       price,
+//       highlight,
+//       start_date,
+//       end_date,
+//       duration,
+//       travel_type,
+//       locations,
+//       included,
+//       not_included,
+//       information,
+//       terms_conditions,
+//     } = req.body;
+
+//     if (!tour_name || !country_en || !price || !start_date || !end_date) {
+//       return res.status(400).json({ error: "Missing required fields" });
+//     }
+
+//     // ✅ จัดเก็บรูปเดียว
+//     const imageUrl = req.files["image"] ? req.files["image"][0].path : null;
+
+//     // ✅ จัดเก็บ PDF ไฟล์
+//     const pdfUrl = req.files["pdf_file"] ? req.files["pdf_file"][0].path : null;
+
+//     // ✅ บันทึกข้อมูลลง MySQL
+//     db.query(
+//       `INSERT INTO tours (tour_name, country_th, country_en, price, image, highlight, start_date, end_date, duration, travel_type, locations, included, not_included, information, pdf_url, terms_conditions)
+//      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+//       [
+//         tour_name,
+//         country_th,
+//         country_en,
+//         price,
+//         imageUrl,
+//         highlight,
+//         start_date,
+//         end_date,
+//         duration,
+//         travel_type,
+//         locations ? JSON.stringify(locations.split(",")) : null,
+//         included,
+//         not_included,
+//         information,
+//         pdfUrl,
+//         terms_conditions,
+//       ],
+//       (err, dbResult) => {
+//         if (err) return res.status(500).json({ error: err.message });
+
+//         res.json({
+//           id: dbResult.insertId,
+//           message: "Tour added successfully!",
+//         });
+//       }
+//     );
+//   }
+// );
+// ✅ API: เพิ่มข้อมูลทัวร์, วันเดินทาง และตารางเวลา
+router.post("/", upload.fields([{ name: "image" }, { name: "pdf_file" }]), async (req, res) => {
+  const {
+    tour_name,
+    country_th,
+    country_en,
+    price,
+    start_date,
+    end_date,
+    duration,
+    travel_type,
+    locations,
+    included,
+    not_included,
+    information,
+    terms_conditions,
+  } = req.body;
+
+  const tourDays = JSON.parse(req.body.tour_days || "[]"); // ✅ แปลง JSON string เป็น Object
+
+  if (!tour_name || !country_en || !price || !start_date || !end_date) {
+    return res.status(400).json({ error: "Missing required fields" });
+  }
+
+  // ✅ ดึง URL ของรูปและไฟล์ PDF
+  const imageUrl = req.files["image"] ? req.files["image"][0].path : null;
+  const pdfUrl = req.files["pdf_file"] ? req.files["pdf_file"][0].path : null;
+
+  try {
+    // ✅ 1. บันทึกข้อมูลทัวร์ลง MySQL
+    const tourInsertQuery = `
+      INSERT INTO tours (tour_name, country_th, country_en, price, image, start_date, end_date, duration, travel_type, locations, included, not_included, information, pdf_url, terms_conditions)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `;
+    const tourValues = [
       tour_name,
       country_th,
       country_en,
       price,
-      highlight,
+      imageUrl,
       start_date,
       end_date,
       duration,
       travel_type,
-      locations,
+      locations ? JSON.stringify(locations.split(",")) : null,
       included,
       not_included,
       information,
+      pdfUrl,
       terms_conditions,
-    } = req.body;
+    ];
+    
+    const [tourResult] = await db.promise().query(tourInsertQuery, tourValues);
+    const tourId = tourResult.insertId; // ✅ ได้ tour_id ที่ถูกสร้างใหม่
 
-    if (!tour_name || !country_en || !price || !start_date || !end_date) {
-      return res.status(400).json({ error: "Missing required fields" });
+    // ✅ 2. บันทึกข้อมูลวันเดินทาง (Tour Days)
+    for (const day of tourDays) {
+      const tourDayInsertQuery = `
+        INSERT INTO tour_days (tour_id, day_number, date, location, description)
+        VALUES (?, ?, ?, ?, ?)
+      `;
+      const tourDayValues = [tourId, day.day_number, day.date, day.location, day.description];
+
+      const [tourDayResult] = await db.promise().query(tourDayInsertQuery, tourDayValues);
+      const tourDayId = tourDayResult.insertId; // ✅ ได้ tour_day_id ที่ถูกสร้างใหม่
+
+      // ✅ 3. บันทึกข้อมูลตารางเวลา (Time Schedule)
+      if (day.time_schedule && day.time_schedule.length > 0) {
+        const timeScheduleInsertQuery = `
+          INSERT INTO time_schedule (tour_id, tour_day_id, time, activity)
+          VALUES ?
+        `;
+        const timeScheduleValues = day.time_schedule.map(({ time, activity }) => [
+          tourId,
+          tourDayId,
+          time,
+          activity,
+        ]);
+
+        await db.promise().query(timeScheduleInsertQuery, [timeScheduleValues]);
+      }
     }
 
-    // ✅ จัดเก็บรูปเดียว
-    const imageUrl = req.files["image"] ? req.files["image"][0].path : null;
-
-    // ✅ จัดเก็บ PDF ไฟล์
-    const pdfUrl = req.files["pdf_file"] ? req.files["pdf_file"][0].path : null;
-
-    // ✅ บันทึกข้อมูลลง MySQL
-    db.query(
-      `INSERT INTO tours (tour_name, country_th, country_en, price, image, highlight, start_date, end_date, duration, travel_type, locations, included, not_included, information, pdf_url, terms_conditions)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        tour_name,
-        country_th,
-        country_en,
-        price,
-        imageUrl,
-        highlight,
-        start_date,
-        end_date,
-        duration,
-        travel_type,
-        locations ? JSON.stringify(locations.split(",")) : null,
-        included,
-        not_included,
-        information,
-        pdfUrl,
-        terms_conditions,
-      ],
-      (err, dbResult) => {
-        if (err) return res.status(500).json({ error: err.message });
-
-        res.json({
-          id: dbResult.insertId,
-          message: "Tour added successfully!",
-        });
-      }
-    );
+    res.json({ tour_id: tourId, message: "บันทึกข้อมูลสำเร็จ!" });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
   }
-);
+});
+
 
 // ✅ ลบทัวร์
 router.delete("/:id", (req, res) => {
