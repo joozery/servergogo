@@ -120,7 +120,7 @@ router.post("/", upload.any(), async (req, res) => {
     // ✅ 2. บันทึกข้อมูลทัวร์ลง MySQL
     const tourInsertQuery = `
       INSERT INTO tours (tour_name, country_id, price, start_date, end_date, duration, travel_type, locations, included, not_included, information, terms_conditions, image)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
     const tourValues = [
       tour_name,
