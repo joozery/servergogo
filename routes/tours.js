@@ -60,52 +60,52 @@ router.get("/", async (req, res) => {
 });
 
 // ✅ ดึงข้อมูลทัวร์แบบ id
-// router.get("/:tourId", async (req, res) => {
-//   const { tourId } = req.params;
+router.get("/:tourId", async (req, res) => {
+  const { tourId } = req.params;
 
-//   try {
-//     // ✅ ดึงข้อมูลทัวร์
-//     const [tourResults] = await db
-//       .promise()
-//       .query("SELECT * FROM tours WHERE id = ?", [tourId]);
-//     if (tourResults.length === 0) {
-//       return res.status(404).json({ error: "Tour not found" });
-//     }
-//     const tour = tourResults[0];
+  try {
+    // ✅ ดึงข้อมูลทัวร์
+    const [tourResults] = await db
+      .promise()
+      .query("SELECT * FROM tours WHERE id = ?", [tourId]);
+    if (tourResults.length === 0) {
+      return res.status(404).json({ error: "Tour not found" });
+    }
+    const tour = tourResults[0];
 
-//     // ✅ ดึงข้อมูลวันเดินทาง
-//     const [tourDays] = await db
-//       .promise()
-//       .query("SELECT * FROM tour_days WHERE tour_id = ? ORDER BY day_number", [
-//         tourId,
-//       ]);
+    // ✅ ดึงข้อมูลวันเดินทาง
+    const [tourDays] = await db
+      .promise()
+      .query("SELECT * FROM tour_days WHERE tour_id = ? ORDER BY day_number", [
+        tourId,
+      ]);
 
-//     // ✅ ดึงข้อมูลตารางเวลา และตรวจสอบ `images`
-//     for (let i = 0; i < tourDays.length; i++) {
-//       const [timeSchedules] = await db
-//         .promise()
-//         .query("SELECT * FROM time_schedule WHERE tour_day_id = ?", [
-//           tourDays[i].id,
-//         ]);
-//       tourDays[i].time_schedule = timeSchedules;
+    // ✅ ดึงข้อมูลตารางเวลา และตรวจสอบ `images`
+    for (let i = 0; i < tourDays.length; i++) {
+      const [timeSchedules] = await db
+        .promise()
+        .query("SELECT * FROM time_schedule WHERE tour_day_id = ?", [
+          tourDays[i].id,
+        ]);
+      tourDays[i].time_schedule = timeSchedules;
 
-//       // ✅ แปลง `images` เป็น Array (ถ้ายังไม่ใช่)
-//       if (typeof tourDays[i].images === "string") {
-//         try {
-//           tourDays[i].images = JSON.parse(tourDays[i].images); // ✅ แปลงเป็น JSON Array
-//         } catch (error) {
-//           tourDays[i].images = tourDays[i].images ? [tourDays[i].images] : []; // ✅ ถ้า error ให้ใส่เป็น Array
-//         }
-//       } else if (!Array.isArray(tourDays[i].images)) {
-//         tourDays[i].images = [];
-//       }
-//     }
+      // ✅ แปลง `images` เป็น Array (ถ้ายังไม่ใช่)
+      if (typeof tourDays[i].images === "string") {
+        try {
+          tourDays[i].images = JSON.parse(tourDays[i].images); // ✅ แปลงเป็น JSON Array
+        } catch (error) {
+          tourDays[i].images = tourDays[i].images ? [tourDays[i].images] : []; // ✅ ถ้า error ให้ใส่เป็น Array
+        }
+      } else if (!Array.isArray(tourDays[i].images)) {
+        tourDays[i].images = [];
+      }
+    }
 
-//     res.json({ tour, tour_days: tourDays });
-//   } catch (error) {
-//     res.status(500).json({ error: error.message });
-//   }
-// });
+    res.json({ tour, tour_days: tourDays });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
 
 // router.post("/", upload.any(), async (req, res) => {
 //   console.log("📸 รูปภาพที่ได้รับ:", req.files);
