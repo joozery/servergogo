@@ -846,7 +846,7 @@ router.put("/:tourId", upload.any(), async (req, res) => {
         tour_name = ?, highlight = ?, country_id = ?, price = ?, start_date = ?, 
         end_date = ?, duration = ?, travel_type = ?, locations = ?, included = ?, 
         not_included = ?, information = ?, terms_conditions = ?, image = ?, 
-        pdf_url = ${tourPdfUrl ? "?" : "NULL"} 
+        pdf_url = ? 
       WHERE id = ?
     `;
 
@@ -865,6 +865,8 @@ router.put("/:tourId", upload.any(), async (req, res) => {
       information,
       terms_conditions,
       tourImageUrl,
+      tourPdfUrl, // ✅ เก็บ URL PDF ใหม่ หรือ NULL ถ้าต้องลบออก
+      tourId,
     ];
 
     if (tourPdfUrl) {
