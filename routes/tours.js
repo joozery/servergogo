@@ -602,175 +602,173 @@ router.delete("/:id", (req, res) => {
 //     res.status(500).json({ error: error.message });
 //   }
 // });
-// router.put("/:tourId", upload.any(), async (req, res) => {
-//   const { tourId } = req.params;
+router.put("/:tourId", upload.any(), async (req, res) => {
+  const { tourId } = req.params;
 
-//   const {
-//     tour_name,
-//     highlight,
-//     country_id,
-//     price,
-//     start_date,
-//     end_date,
-//     duration,
-//     travel_type,
-//     locations,
-//     included,
-//     not_included,
-//     information,
-//     terms_conditions,
-//     pdf_url, // ✅ รับค่า pdf_url มาตรวจสอบว่าต้องลบหรือไม่
-//   } = req.body;
+  const {
+    tour_name,
+    highlight,
+    country_id,
+    price,
+    start_date,
+    end_date,
+    duration,
+    travel_type,
+    locations,
+    included,
+    not_included,
+    information,
+    terms_conditions,
+    pdf_url, // ✅ รับค่า pdf_url มาตรวจสอบว่าต้องลบหรือไม่
+  } = req.body;
 
-//   const tourDays = JSON.parse(req.body.tour_days || "[]");
+  const tourDays = JSON.parse(req.body.tour_days || "[]");
 
-//   if (!tour_name || !country_id || !price || !start_date || !end_date) {
-//     return res.status(400).json({ error: "Missing required fields" });
-//   }
+  if (!tour_name || !country_id || !price || !start_date || !end_date) {
+    return res.status(400).json({ error: "Missing required fields" });
+  }
 
-//   try {
-//     // ✅ ดึงข้อมูลเก่าของทัวร์
-//     const [existingTour] = await db
-//       .promise()
-//       .query("SELECT image, pdf_url FROM tours WHERE id = ?", [tourId]);
-//     if (existingTour.length === 0) {
-//       return res.status(404).json({ error: "Tour not found" });
-//     }
+  try {
+    // ✅ ดึงข้อมูลเก่าของทัวร์
+    const [existingTour] = await db
+      .promise()
+      .query("SELECT image, pdf_url FROM tours WHERE id = ?", [tourId]);
+    if (existingTour.length === 0) {
+      return res.status(404).json({ error: "Tour not found" });
+    }
 
-//     let tourImageUrl = existingTour[0].image; // ✅ ใช้รูปเก่าเป็นค่าเริ่มต้น
-//     let tourPdfUrl = existingTour[0].pdf_url; // ✅ ใช้ PDF เก่าเป็นค่าเริ่มต้น
+    let tourImageUrl = existingTour[0].image; // ✅ ใช้รูปเก่าเป็นค่าเริ่มต้น
+    let tourPdfUrl = existingTour[0].pdf_url; // ✅ ใช้ PDF เก่าเป็นค่าเริ่มต้น
 
-//     // ✅ อัปโหลดรูปใหม่ (ถ้ามี)
-//     const tourImageFile = req.files.find((file) => file.fieldname === "image");
-//     if (tourImageFile) {
-//       const result = await cloudinary.uploader.upload(tourImageFile.path, {
-//         folder: "tours",
-//       });
-//       tourImageUrl = result.secure_url;
+    // ✅ อัปโหลดรูปใหม่ (ถ้ามี)
+    const tourImageFile = req.files.find((file) => file.fieldname === "image");
+    if (tourImageFile) {
+      const result = await cloudinary.uploader.upload(tourImageFile.path, {
+        folder: "tours",
+      });
+      tourImageUrl = result.secure_url;
 
-//       // ✅ ลบรูปเก่าออกจาก Cloudinary (ถ้ามี)
-//       if (existingTour[0].image) {
-//         const publicId = existingTour[0].image.split("/").pop().split(".")[0];
-//         await cloudinary.uploader.destroy(`tours/${publicId}`);
-//       }
-//     }
+      // ✅ ลบรูปเก่าออกจาก Cloudinary (ถ้ามี)
+      if (existingTour[0].image) {
+        const publicId = existingTour[0].image.split("/").pop().split(".")[0];
+        await cloudinary.uploader.destroy(`tours/${publicId}`);
+      }
+    }
 
-//     // ✅ อัปโหลด PDF ใหม่ (ถ้ามี)
-//     const tourPdfFile = req.files.find((file) => file.fieldname === "pdf_url");
-//     if (tourPdfFile) {
-//       // ✅ ลบ PDF เก่าออกจาก Cloudinary (ถ้ามี)
-//       const pdfResult = await cloudinary.uploader.upload(tourPdfFile.path, {
-//         folder: "tours/pdf",
-//         resource_type: "raw", // 🔥 บันทึกเป็นไฟล์ PDF
-//       });
-//       tourPdfUrl = pdfResult.secure_url;
+    // ✅ อัปโหลด PDF ใหม่ (ถ้ามี)
+    const tourPdfFile = req.files.find((file) => file.fieldname === "pdf_url");
+    if (tourPdfFile) {
+      // ✅ ลบ PDF เก่าออกจาก Cloudinary (ถ้ามี)
+      const pdfResult = await cloudinary.uploader.upload(tourPdfFile.path, {
+        folder: "tours/pdf",
+        resource_type: "raw", // 🔥 บันทึกเป็นไฟล์ PDF
+      });
+      tourPdfUrl = pdfResult.secure_url;
 
-//       if (existingTour[0].pdf_url) {
-//         const pdfPublicId = existingTour[0].pdf_url.split("/").pop().split(".")[0];
-//         await cloudinary.uploader.destroy(`tours/pdf/${pdfPublicId}`, { resource_type: "raw" });
-//       }
-//     }
+      if (existingTour[0].pdf_url) {
+        const pdfPublicId = existingTour[0].pdf_url.split("/").pop().split(".")[0];
+        await cloudinary.uploader.destroy(`tours/pdf/${pdfPublicId}`, { resource_type: "raw" });
+      }
+    }
 
-//     // ✅ ตรวจสอบว่าต้องลบ PDF หรือไม่
-//     if (pdf_url === "") {
-//       // ✅ ลบ PDF เก่าจาก Cloudinary (ถ้ามี)
-//       if (existingTour[0].pdf_url) {
-//         const pdfPublicId = existingTour[0].pdf_url.split("/").pop().split(".")[0];
-//         await cloudinary.uploader.destroy(`tours/pdf/${pdfPublicId}`, { resource_type: "raw" });
-//       }
-//       tourPdfUrl = null; // ✅ ตั้งค่า NULL ในฐานข้อมูล
-//     } else {
-//       // ✅ อัปโหลด PDF ใหม่ (ถ้ามี)
-//       const tourPdfFile = req.files.find((file) => file.fieldname === "pdf_url");
-//       if (tourPdfFile) {
-//         // ✅ ลบ PDF เก่าจาก Cloudinary (ถ้ามี)
-//         if (existingTour[0].pdf_url) {
-//           const pdfPublicId = existingTour[0].pdf_url.split("/").pop().split(".")[0];
-//           await cloudinary.uploader.destroy(`tours/pdf/${pdfPublicId}`, { resource_type: "raw" });
-//         }
+    // ✅ ตรวจสอบว่าต้องลบ PDF หรือไม่
+    // ✅ ถ้าหน้าบ้านส่ง `pdf_url = ""` ให้ตั้งค่าเป็น `NULL` โดยไม่ต้องลบ Cloudinary
+    if (pdf_url === "") {
+      tourPdfUrl = null; // ✅ อัปเดตให้ฐานข้อมูลเป็น NULL
+    } else {
+      // ✅ อัปโหลด PDF ใหม่ (ถ้ามี)
+      const tourPdfFile = req.files.find((file) => file.fieldname === "pdf_url");
+      if (tourPdfFile) {
+        // ✅ ลบ PDF เก่าจาก Cloudinary (ถ้ามี)
+        if (existingTour[0].pdf_url) {
+          const pdfPublicId = existingTour[0].pdf_url.split("/").pop().split(".")[0];
+          await cloudinary.uploader.destroy(`tours/pdf/${pdfPublicId}`, { resource_type: "raw" });
+        }
 
-//         const pdfResult = await cloudinary.uploader.upload(tourPdfFile.path, {
-//           folder: "tours/pdf",
-//           resource_type: "raw",
-//         });
-//         tourPdfUrl = pdfResult.secure_url;
-//       }
-//     }
+        const pdfResult = await cloudinary.uploader.upload(tourPdfFile.path, {
+          folder: "tours/pdf",
+          resource_type: "raw",
+        });
+        tourPdfUrl = pdfResult.secure_url;
+      }
+    }
 
-//     // ✅ อัปเดตข้อมูลทัวร์
-//     const updateTourQuery = `
-//       UPDATE tours SET tour_name = ?, highlight = ?, country_id = ?, price = ?, start_date = ?, end_date = ?, duration = ?, travel_type = ?, locations = ?, included = ?, not_included = ?, information = ?, terms_conditions = ?, image = ?, pdf_url = ?
-//       WHERE id = ?
-//     `;
-//     const updateTourValues = [
-//       tour_name,
-//       highlight,
-//       country_id,
-//       price,
-//       start_date,
-//       end_date,
-//       duration,
-//       travel_type,
-//       locations ? JSON.stringify(locations.split(",")) : null,
-//       included,
-//       not_included,
-//       information,
-//       terms_conditions,
-//       tourImageUrl,
-//       tourPdfUrl, // ✅ เก็บ URL PDF ใหม่ (หรือ NULL ถ้าลบออก)
-//       tourId,
-//     ];
-//     await db.promise().query(updateTourQuery, updateTourValues);
+    // ✅ อัปเดตข้อมูลทัวร์
+    const updateTourQuery = `
+      UPDATE tours SET tour_name = ?, highlight = ?, country_id = ?, price = ?, start_date = ?, end_date = ?, duration = ?, travel_type = ?, locations = ?, included = ?, not_included = ?, information = ?, terms_conditions = ?, image = ?, pdf_url = ?
+      WHERE id = ?
+    `;
+    const updateTourValues = [
+      tour_name,
+      highlight,
+      country_id,
+      price,
+      start_date,
+      end_date,
+      duration,
+      travel_type,
+      locations ? JSON.stringify(locations.split(",")) : null,
+      included,
+      not_included,
+      information,
+      terms_conditions,
+      tourImageUrl,
+      tourPdfUrl, // ✅ เก็บ URL PDF ใหม่ (หรือ NULL ถ้าลบออก)
+      tourId,
+    ];
+    await db.promise().query(updateTourQuery, updateTourValues);
 
-//     // ✅ อัปโหลดรูปของวันเดินทาง (ถ้ามี)
-//     const imagesByDay = {};
-//     for (const file of req.files) {
-//       const match = file.fieldname.match(/day_images_(\d+)/);
-//       if (match) {
-//         const index = match[1];
-//         if (!imagesByDay[index]) imagesByDay[index] = [];
+    // ✅ อัปโหลดรูปของวันเดินทาง (ถ้ามี)
+    const imagesByDay = {};
+    for (const file of req.files) {
+      const match = file.fieldname.match(/day_images_(\d+)/);
+      if (match) {
+        const index = match[1];
+        if (!imagesByDay[index]) imagesByDay[index] = [];
 
-//         const result = await cloudinary.uploader.upload(file.path, {
-//           folder: "tour_days",
-//         });
+        const result = await cloudinary.uploader.upload(file.path, {
+          folder: "tour_days",
+        });
 
-//         imagesByDay[index].push(result.secure_url);
-//       }
-//     }
+        imagesByDay[index].push(result.secure_url);
+      }
+    }
 
-//     console.log("📸 รูปภาพที่อัปโหลด:", imagesByDay);
+    console.log("📸 รูปภาพที่อัปโหลด:", imagesByDay);
 
-//     // ✅ อัปเดตข้อมูลวันเดินทาง
-//     for (const dayIndex in tourDays) {
-//       const day = tourDays[dayIndex];
+    // ✅ อัปเดตข้อมูลวันเดินทาง
+    for (const dayIndex in tourDays) {
+      const day = tourDays[dayIndex];
 
-//       // ✅ รวมรูปเดิม + รูปใหม่จาก Cloudinary
-//       const imageUrls = [
-//         ...(day.images || []),
-//         ...(imagesByDay[dayIndex] || []),
-//       ];
+      // ✅ รวมรูปเดิม + รูปใหม่จาก Cloudinary
+      const imageUrls = [
+        ...(day.images || []),
+        ...(imagesByDay[dayIndex] || []),
+      ];
 
-//       if (day.id) {
-//         // ✅ อัปเดตข้อมูลถ้าวันนั้นมีอยู่แล้ว
-//         await db.promise().query(
-//           `UPDATE tour_days SET day_number = ?, date = ?, location = ?, description = ?, images = ? WHERE id = ?`,
-//           [day.day_number, day.date, day.location, day.description, JSON.stringify(imageUrls), day.id]
-//         );
-//       } else {
-//         // ✅ เพิ่มข้อมูลใหม่ถ้ายังไม่มี
-//         await db.promise().query(
-//           `INSERT INTO tour_days (tour_id, day_number, date, location, description, images)
-//            VALUES (?, ?, ?, ?, ?, ?)`,
-//           [tourId, day.day_number, day.date, day.location, day.description, JSON.stringify(imageUrls)]
-//         );
-//       }
-//     }
+      if (day.id) {
+        // ✅ อัปเดตข้อมูลถ้าวันนั้นมีอยู่แล้ว
+        await db.promise().query(
+          `UPDATE tour_days SET day_number = ?, date = ?, location = ?, description = ?, images = ? WHERE id = ?`,
+          [day.day_number, day.date, day.location, day.description, JSON.stringify(imageUrls), day.id]
+        );
+      } else {
+        // ✅ เพิ่มข้อมูลใหม่ถ้ายังไม่มี
+        await db.promise().query(
+          `INSERT INTO tour_days (tour_id, day_number, date, location, description, images)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+          [tourId, day.day_number, day.date, day.location, day.description, JSON.stringify(imageUrls)]
+        );
+      }
+    }
 
-//     res.json({ message: "อัปเดตข้อมูลสำเร็จ!" });
-//   } catch (error) {
-//     res.status(500).json({ error: error.message });
-//   }
-// });
+    res.json({ message: "อัปเดตข้อมูลสำเร็จ!" });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+
 router.put("/:tourId", upload.any(), async (req, res) => {
   const { tourId } = req.params;
 
