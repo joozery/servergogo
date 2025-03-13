@@ -803,6 +803,7 @@ router.put("/:tourId", upload.any(), async (req, res) => {
     const [existingTour] = await db
       .promise()
       .query("SELECT image, pdf_url FROM tours WHERE id = ?", [tourId]);
+
     if (existingTour.length === 0) {
       return res.status(404).json({ error: "Tour not found" });
     }
@@ -825,23 +826,23 @@ router.put("/:tourId", upload.any(), async (req, res) => {
       }
     }
 
-    // ✅ ดึงค่าจาก req.body
-    const pdfUrlFromFrontend = req.body.pdf_url; // ค่าที่มาจาก frontend
-
     // ✅ ตรวจสอบว่าต้องลบ PDF หรือไม่
-    if (pdfUrlFromFrontend === "") {
+    if (pdf_url === "") {
       // ✅ ลบ PDF เก่าถ้ามีอยู่
       if (existingTour[0].pdf_url) {
         const pdfPublicId = existingTour[0].pdf_url
           .split("/")
           .pop()
           .split(".")[0];
+
         await cloudinary.uploader.destroy(`tours/pdf/${pdfPublicId}`, {
-          resource_type: "raw",
+          resource_type: "raw", // ✅ ต้องใช้ resource_type: "raw" สำหรับ PDF
         });
+
+        tourPdfUrl = null; // ✅ ตั้งค่าเป็น NULL
       }
-      tourPdfUrl = null; // ✅ อัปเดตเป็น NULL ในฐานข้อมูล
-    } 
+    }
+
     // ✅ อัปโหลด PDF ใหม่ (ถ้ามี)
     const tourPdfFile = req.files.find((file) => file.fieldname === "pdf_url");
     if (tourPdfFile) {
@@ -854,9 +855,15 @@ router.put("/:tourId", upload.any(), async (req, res) => {
 
     // ✅ อัปเดตข้อมูลทัวร์
     const updateTourQuery = `
-      UPDATE tours SET tour_name = ?, highlight = ?, country_id = ?, price = ?, start_date = ?, end_date = ?, duration = ?, travel_type = ?, locations = ?, included = ?, not_included = ?, information = ?, terms_conditions = ?, image = ?, pdf_url = ?
+      UPDATE tours 
+      SET 
+        tour_name = ?, highlight = ?, country_id = ?, price = ?, start_date = ?, 
+        end_date = ?, duration = ?, travel_type = ?, locations = ?, included = ?, 
+        not_included = ?, information = ?, terms_conditions = ?, image = ?, 
+        pdf_url = ${tourPdfUrl ? "?" : "NULL"} 
       WHERE id = ?
     `;
+
     const updateTourValues = [
       tour_name,
       highlight,
@@ -872,9 +879,13 @@ router.put("/:tourId", upload.any(), async (req, res) => {
       information,
       terms_conditions,
       tourImageUrl,
-      tourPdfUrl, // ✅ เก็บ URL PDF ใหม่ (หรือ NULL ถ้าลบออก)
-      tourId,
     ];
+
+    if (tourPdfUrl) {
+      updateTourValues.push(tourPdfUrl); // ✅ ถ้ามี PDF ให้เพิ่มเข้าไปในค่าอัปเดต
+    }
+    updateTourValues.push(tourId);
+
     await db.promise().query(updateTourQuery, updateTourValues);
 
     // ✅ อัปโหลดรูปของวันเดินทาง (ถ้ามี)
@@ -942,5 +953,6 @@ router.put("/:tourId", upload.any(), async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
+
 
 module.exports = router;
