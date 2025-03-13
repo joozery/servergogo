@@ -290,7 +290,7 @@ router.post("/", upload.any(), async (req, res) => {
     }
 
     // ✅ อัปโหลด `pdf_file` ไป Cloudinary (ถ้ามี)
-    const tourPdfFile = req.files.find((file) => file.fieldname === "pdf_file");
+    const tourPdfFile = req.files.find((file) => file.fieldname === "pdf_url");
     if (tourPdfFile) {
       const pdfResult = await cloudinary.uploader.upload(tourPdfFile.path, {
         folder: "tours/pdf",
@@ -645,7 +645,7 @@ router.put("/:tourId", upload.any(), async (req, res) => {
     }
 
     // ✅ อัปโหลด PDF ใหม่ (ถ้ามี)
-    const tourPdfFile = req.files.find((file) => file.fieldname === "pdf_file");
+    const tourPdfFile = req.files.find((file) => file.fieldname === "pdf_url");
     if (tourPdfFile) {
       const pdfResult = await cloudinary.uploader.upload(tourPdfFile.path, {
         folder: "tours/pdf",
