@@ -768,7 +768,6 @@ router.delete("/:id", (req, res) => {
 //   }
 // });
 
-
 router.put("/:tourId", upload.any(), async (req, res) => {
   const { tourId } = req.params;
 
@@ -826,16 +825,18 @@ router.put("/:tourId", upload.any(), async (req, res) => {
     // ✅ ถ้าหน้าบ้านส่ง `pdf_url = ""` ให้ตั้งค่าเป็น `NULL` โดยไม่ต้องลบ Cloudinary
     if (pdf_url === "") {
       tourPdfUrl = null; // ✅ อัปเดตให้ฐานข้อมูลเป็น NULL
-    }
-
-    // ✅ อัปโหลด PDF ใหม่ (ถ้ามี)
-    const tourPdfFile = req.files.find((file) => file.fieldname === "pdf_url");
-    if (tourPdfFile) {
-      const pdfResult = await cloudinary.uploader.upload(tourPdfFile.path, {
-        folder: "tours/pdf",
-        resource_type: "raw",
-      });
-      tourPdfUrl = pdfResult.secure_url; // ✅ ใช้ URL ใหม่จาก Cloudinary
+    } else {
+      // ✅ อัปโหลด PDF ใหม่ (ถ้ามี)
+      const tourPdfFile = req.files.find(
+        (file) => file.fieldname === "pdf_url"
+      );
+      if (tourPdfFile) {
+        const pdfResult = await cloudinary.uploader.upload(tourPdfFile.path, {
+          folder: "tours/pdf",
+          resource_type: "raw",
+        });
+        tourPdfUrl = pdfResult.secure_url; // ✅ ใช้ URL ใหม่จาก Cloudinary
+      }
     }
 
     // ✅ อัปเดตข้อมูลทัวร์
@@ -878,7 +879,5 @@ router.put("/:tourId", upload.any(), async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
-
-
 
 module.exports = router;
