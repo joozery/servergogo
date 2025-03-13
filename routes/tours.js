@@ -85,15 +85,18 @@ router.get("/:tourId", async (req, res) => {
     // const tour = tourResults[0];
 
     // ✅ ดึงข้อมูลทัวร์ พร้อมข้อมูลประเทศ
-    const [tourResults] = await db
-      .promise()
-      .query(
-        `SELECT tours.*, countries.name AS country_name, countries.name_th AS country_name_th, countries.emoji AS country_emoji
+    const [tourResults] = await db.promise().query(
+      `SELECT tours.*, countries.name AS country_name, countries.name_th AS country_name_th, countries.emoji AS country_emoji
          FROM tours
          LEFT JOIN countries ON tours.country_id = countries.id
          WHERE tours.id = ?`,
-        [tourId]
-      );
+      [tourId]
+    );
+
+    if (tourResults.length === 0) {
+      return res.status(404).json({ error: "Tour not found" });
+    }
+    const tour = tourResults[0];
 
     // ✅ ดึงข้อมูลวันเดินทาง
     const [tourDays] = await db
