@@ -38,6 +38,26 @@ router.get("/", (req, res) => {
   });
 });
 
+//ไว้เรียกหน้า Details
+router.get("/:id", (req, res) => {
+  const { id } = req.params; // ✅ ดึงค่าจาก URL parameter
+
+  const sql = `
+    SELECT g.id, g.category_id, c.name AS category_name, c.name_th AS category_name_th, c.emoji, 
+           g.title_th, g.image_url, g.created_at 
+    FROM gallery g 
+    JOIN countries c ON g.category_id = c.id
+    WHERE g.category_id = ?
+    ORDER BY g.created_at DESC
+  `;
+
+  db.query(sql, [id], (err, results) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json(results);
+  });
+});
+
+
 // ✅ 📌 2. **อัปโหลดหลายรูป พร้อมชื่อภาษาไทย**
 router.post("/upload", upload.array("images", 20), (req, res) => {
   const { category_id, title_th } = req.body;
