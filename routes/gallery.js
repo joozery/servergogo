@@ -26,7 +26,7 @@ const upload = multer({ storage });
 // ✅ 📌 1. **ดึงรูปทั้งหมด พร้อมข้อมูลหมวดหมู่**
 router.get("/", (req, res) => {
   const sql = `
-    SELECT g.id, g.category_id, c.name AS category_name, c.emoji, g.title_th, g.image_url, g.created_at 
+    SELECT g.id, g.category_id, c.name AS category_name, c.name_th AS category_name_th, c.emoji, g.title_th, g.image_url, g.created_at 
     FROM gallery g 
     JOIN countries c ON g.category_id = c.id
     ORDER BY g.created_at DESC
