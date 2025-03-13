@@ -774,8 +774,7 @@ router.delete("/:id", (req, res) => {
 
 router.put("/:tourId", upload.any(), async (req, res) => {
   const { tourId } = req.params;
-  // ✅ ดึงค่าจาก req.body
-  const pdfUrlFromFrontend = req.body.pdf_url; // ค่าที่มาจาก frontend
+
   const {
     tour_name,
     highlight,
@@ -826,6 +825,9 @@ router.put("/:tourId", upload.any(), async (req, res) => {
       }
     }
 
+    // ✅ ดึงค่าจาก req.body
+    const pdfUrlFromFrontend = req.body.pdf_url; // ค่าที่มาจาก frontend
+
     // ✅ ตรวจสอบว่าต้องลบ PDF หรือไม่
     if (pdfUrlFromFrontend === "") {
       // ✅ ลบ PDF เก่าถ้ามีอยู่
@@ -839,29 +841,15 @@ router.put("/:tourId", upload.any(), async (req, res) => {
         });
       }
       tourPdfUrl = null; // ✅ อัปเดตเป็น NULL ในฐานข้อมูล
-    } else {
-      // ✅ อัปโหลด PDF ใหม่ (ถ้ามี)
-      const tourPdfFile = req.files.find(
-        (file) => file.fieldname === "pdf_url"
-      );
-      if (tourPdfFile) {
-        // ✅ ลบ PDF เก่าจาก Cloudinary (ถ้ามี)
-        if (existingTour[0].pdf_url) {
-          const pdfPublicId = existingTour[0].pdf_url
-            .split("/")
-            .pop()
-            .split(".")[0];
-          await cloudinary.uploader.destroy(`tours/pdf/${pdfPublicId}`, {
-            resource_type: "raw",
-          });
-        }
-
-        const pdfResult = await cloudinary.uploader.upload(tourPdfFile.path, {
-          folder: "tours/pdf",
-          resource_type: "raw",
-        });
-        tourPdfUrl = pdfResult.secure_url;
-      }
+    } 
+    // ✅ อัปโหลด PDF ใหม่ (ถ้ามี)
+    const tourPdfFile = req.files.find((file) => file.fieldname === "pdf_url");
+    if (tourPdfFile) {
+      const pdfResult = await cloudinary.uploader.upload(tourPdfFile.path, {
+        folder: "tours/pdf",
+        resource_type: "raw",
+      });
+      tourPdfUrl = pdfResult.secure_url; // ✅ ใช้ URL ใหม่จาก Cloudinary
     }
 
     // ✅ อัปเดตข้อมูลทัวร์
