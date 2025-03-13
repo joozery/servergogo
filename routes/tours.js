@@ -27,10 +27,29 @@ const upload = multer({ storage });
 router.get("/", async (req, res) => {
   try {
     // 🔹 ดึงข้อมูล Tours ทั้งหมดจากฐานข้อมูล
+    // const [tours] = await db.promise().query(
+    //   `SELECT id, tour_name, country_id, price, start_date, end_date, duration, travel_type, locations, image 
+    //    FROM tours 
+    //    ORDER BY start_date DESC`
+    // );
     const [tours] = await db.promise().query(
-      `SELECT id, tour_name, country_th, country_en, price, start_date, end_date, duration, travel_type, locations, image 
-       FROM tours 
-       ORDER BY start_date DESC`
+      `SELECT 
+           t.id, 
+           t.tour_name, 
+           t.country_id, 
+           c.name AS country_name, /* Alias country name */
+           c.name_th AS country_name_th, /* Alias country name in Thai */
+           c.emoji AS country_emoji, /* Alias country emoji */
+           t.price, 
+           t.start_date, 
+           t.end_date, 
+           t.duration, 
+           t.travel_type, 
+           t.locations, 
+           t.image 
+       FROM tours t /* Alias tours table to 't' */
+       LEFT JOIN countries c ON t.country_id = c.id /* Alias countries to 'c' and join on country_id */
+       ORDER BY t.start_date DESC` /* Order by tours start_date */
     );
 
     // 🔹 ส่งข้อมูลเป็น JSON
