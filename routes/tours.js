@@ -647,18 +647,19 @@ router.put("/:tourId", upload.any(), async (req, res) => {
     // ✅ อัปโหลด PDF ใหม่ (ถ้ามี)
     const tourPdfFile = req.files.find((file) => file.fieldname === "pdf_url");
     if (tourPdfFile) {
+      // ✅ ลบ PDF เก่าออกจาก Cloudinary (ถ้ามี)
+      if (existingTour[0].pdf_url) {
+        const pdfPublicId = existingTour[0].pdf_url.split("/").pop().split(".")[0];
+        await cloudinary.uploader.destroy(`tours/pdf/${pdfPublicId}`, { resource_type: "raw" });
+      }  
+
       const pdfResult = await cloudinary.uploader.upload(tourPdfFile.path, {
         folder: "tours/pdf",
         resource_type: "raw", // 🔥 บันทึกเป็นไฟล์ PDF
       });
-      tourPdfUrl = pdfResult.secure_url;
-
-      // ✅ ลบ PDF เก่าออกจาก Cloudinary (ถ้ามี)
-      if (existingTour[0].pdf_url) {
-        const pdfPublicId = existingTour[0].pdf_url.split("/").pop().split(".")[0];
-        await cloudinary.uploader.destroy(`tours/pdf/${pdfPublicId}`);
-      }
+      tourPdfUrl = pdfResult.secure_url;    
     }
+    
 
     // ✅ อัปเดตข้อมูลทัวร์
     const updateTourQuery = `
