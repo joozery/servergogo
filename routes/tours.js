@@ -28,8 +28,8 @@ router.get("/", async (req, res) => {
   try {
     // 🔹 ดึงข้อมูล Tours ทั้งหมดจากฐานข้อมูล
     // const [tours] = await db.promise().query(
-    //   `SELECT id, tour_name, country_id, price, start_date, end_date, duration, travel_type, locations, image 
-    //    FROM tours 
+    //   `SELECT id, tour_name, country_id, price, start_date, end_date, duration, travel_type, locations, image
+    //    FROM tours
     //    ORDER BY start_date DESC`
     // );
     const [tours] = await db.promise().query(
@@ -59,25 +59,34 @@ router.get("/", async (req, res) => {
   }
 });
 
-
 // ✅ ดึงข้อมูลทัวร์แบบ id
 router.get("/:tourId", async (req, res) => {
   const { tourId } = req.params;
 
   try {
     // ✅ ดึงข้อมูลทัวร์
-    const [tourResults] = await db.promise().query("SELECT * FROM tours WHERE id = ?", [tourId]);
+    const [tourResults] = await db
+      .promise()
+      .query("SELECT * FROM tours WHERE id = ?", [tourId]);
     if (tourResults.length === 0) {
       return res.status(404).json({ error: "Tour not found" });
     }
     const tour = tourResults[0];
 
     // ✅ ดึงข้อมูลวันเดินทาง
-    const [tourDays] = await db.promise().query("SELECT * FROM tour_days WHERE tour_id = ? ORDER BY day_number", [tourId]);
+    const [tourDays] = await db
+      .promise()
+      .query("SELECT * FROM tour_days WHERE tour_id = ? ORDER BY day_number", [
+        tourId,
+      ]);
 
     // ✅ ดึงข้อมูลตารางเวลา และตรวจสอบ `images`
     for (let i = 0; i < tourDays.length; i++) {
-      const [timeSchedules] = await db.promise().query("SELECT * FROM time_schedule WHERE tour_day_id = ?", [tourDays[i].id]);
+      const [timeSchedules] = await db
+        .promise()
+        .query("SELECT * FROM time_schedule WHERE tour_day_id = ?", [
+          tourDays[i].id,
+        ]);
       tourDays[i].time_schedule = timeSchedules;
 
       // ✅ แปลง `images` เป็น Array (ถ้ายังไม่ใช่)
@@ -98,12 +107,12 @@ router.get("/:tourId", async (req, res) => {
   }
 });
 
-
 router.post("/", upload.any(), async (req, res) => {
   console.log("📸 รูปภาพที่ได้รับ:", req.files);
 
   const {
     tour_name,
+    highlight,
     country_id,
     price,
     start_date,
@@ -138,11 +147,12 @@ router.post("/", upload.any(), async (req, res) => {
 
     // ✅ 2. บันทึกข้อมูลทัวร์ลง MySQL
     const tourInsertQuery = `
-      INSERT INTO tours (tour_name, country_id, price, start_date, end_date, duration, travel_type, locations, included, not_included, information, terms_conditions, image)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO tours (tour_name, highlight, country_id, price, start_date, end_date, duration, travel_type, locations, included, not_included, information, terms_conditions, image)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
     const tourValues = [
       tour_name,
+      highlight,
       country_id,
       price,
       start_date,
@@ -187,7 +197,10 @@ router.post("/", upload.any(), async (req, res) => {
         try {
           existingImages = JSON.parse(day.images);
         } catch (error) {
-          console.error("❌ รูปของวันเดินทางไม่ใช่ JSON ที่ถูกต้อง:", day.images);
+          console.error(
+            "❌ รูปของวันเดินทางไม่ใช่ JSON ที่ถูกต้อง:",
+            day.images
+          );
         }
       } else if (Array.isArray(day.images)) {
         existingImages = day.images;
@@ -199,7 +212,14 @@ router.post("/", upload.any(), async (req, res) => {
       const [tourDayResult] = await db.promise().query(
         `INSERT INTO tour_days (tour_id, day_number, date, location, description, images)
          VALUES (?, ?, ?, ?, ?, ?)`,
-        [tourId, day.day_number, day.date, day.location, day.description, JSON.stringify(imageUrls)]
+        [
+          tourId,
+          day.day_number,
+          day.date,
+          day.location,
+          day.description,
+          JSON.stringify(imageUrls),
+        ]
       );
 
       const tourDayId = tourDayResult.insertId; // ✅ ได้ tour_day_id ที่ถูกสร้างใหม่
@@ -210,13 +230,15 @@ router.post("/", upload.any(), async (req, res) => {
           INSERT INTO time_schedule (tour_id, tour_day_id, time, activity, day_number)
           VALUES ?
         `;
-        const timeScheduleValues = day.time_schedule.map(({ time, activity }) => [
-          tourId,
-          tourDayId,
-          time,
-          activity,
-          day.day_number,
-        ]);
+        const timeScheduleValues = day.time_schedule.map(
+          ({ time, activity }) => [
+            tourId,
+            tourDayId,
+            time,
+            activity,
+            day.day_number,
+          ]
+        );
 
         await db.promise().query(timeScheduleInsertQuery, [timeScheduleValues]);
       }
@@ -227,8 +249,6 @@ router.post("/", upload.any(), async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
-
-
 
 // ✅ ลบทัวร์
 router.delete("/:id", (req, res) => {
@@ -246,6 +266,7 @@ router.put("/:tourId", upload.any(), async (req, res) => {
   const { tourId } = req.params;
   const {
     tour_name,
+    highlight,
     country_id,
     price,
     start_date,
@@ -263,7 +284,9 @@ router.put("/:tourId", upload.any(), async (req, res) => {
 
   try {
     // ✅ 1. ดึงข้อมูล `tour` เก่าจาก MySQL
-    const [existingTour] = await db.promise().query("SELECT image FROM tours WHERE id = ?", [tourId]);
+    const [existingTour] = await db
+      .promise()
+      .query("SELECT image FROM tours WHERE id = ?", [tourId]);
     const oldTourImage = existingTour.length > 0 ? existingTour[0].image : null;
 
     // ✅ 2. อัปโหลดรูปใหม่ (ถ้ามี)
@@ -272,7 +295,9 @@ router.put("/:tourId", upload.any(), async (req, res) => {
 
     if (tourImageFile) {
       // ⏳ อัปโหลดไป Cloudinary
-      const result = await cloudinary.uploader.upload(tourImageFile.path, { folder: "tours" });
+      const result = await cloudinary.uploader.upload(tourImageFile.path, {
+        folder: "tours",
+      });
       tourImageUrl = result.secure_url;
 
       // ✅ ลบรูปเก่าออกจาก Cloudinary ถ้ามี
@@ -285,11 +310,12 @@ router.put("/:tourId", upload.any(), async (req, res) => {
     // ✅ 3. อัปเดตข้อมูลทัวร์
     const updateTourQuery = `
       UPDATE tours 
-      SET tour_name = ?, country_id = ?, price = ?, start_date = ?, end_date = ?, duration = ?, travel_type = ?, locations = ?, included = ?, not_included = ?, information = ?, terms_conditions = ?, image = ?
+      SET tour_name = ?, highlight = ?, country_id = ?, price = ?, start_date = ?, end_date = ?, duration = ?, travel_type = ?, locations = ?, included = ?, not_included = ?, information = ?, terms_conditions = ?, image = ?
       WHERE id = ?
     `;
     const updateTourValues = [
       tour_name,
+      highlight,
       country_id,
       price,
       start_date,
@@ -314,7 +340,9 @@ router.put("/:tourId", upload.any(), async (req, res) => {
         const index = match[1];
         if (!imagesByDay[index]) imagesByDay[index] = [];
 
-        const result = await cloudinary.uploader.upload(file.path, { folder: "tour_days" });
+        const result = await cloudinary.uploader.upload(file.path, {
+          folder: "tour_days",
+        });
 
         imagesByDay[index].push(result.secure_url);
       }
@@ -331,25 +359,47 @@ router.put("/:tourId", upload.any(), async (req, res) => {
         try {
           day.images = JSON.parse(day.images);
         } catch (error) {
-          console.error("❌ รูปของวันเดินทางไม่ใช่ JSON ที่ถูกต้อง:", day.images);
+          console.error(
+            "❌ รูปของวันเดินทางไม่ใช่ JSON ที่ถูกต้อง:",
+            day.images
+          );
         }
       }
 
       // ✅ รวมรูปเดิม + รูปใหม่จาก Cloudinary
-      const imageUrls = [...(day.images || []), ...(imagesByDay[dayIndex] || [])];
+      const imageUrls = [
+        ...(day.images || []),
+        ...(imagesByDay[dayIndex] || []),
+      ];
 
       if (day.id) {
         // ✅ อัปเดตวันเดินทางถ้ามีอยู่แล้ว
-        await db.promise().query(
-          `UPDATE tour_days SET day_number = ?, date = ?, location = ?, description = ?, images = ? WHERE id = ?`,
-          [day.day_number, day.date, day.location, day.description, JSON.stringify(imageUrls), day.id]
-        );
+        await db
+          .promise()
+          .query(
+            `UPDATE tour_days SET day_number = ?, date = ?, location = ?, description = ?, images = ? WHERE id = ?`,
+            [
+              day.day_number,
+              day.date,
+              day.location,
+              day.description,
+              JSON.stringify(imageUrls),
+              day.id,
+            ]
+          );
       } else {
         // ✅ เพิ่มวันเดินทางใหม่ถ้ายังไม่มี
         const [tourDayResult] = await db.promise().query(
           `INSERT INTO tour_days (tour_id, day_number, date, location, description, images)
            VALUES (?, ?, ?, ?, ?, ?)`,
-          [tourId, day.day_number, day.date, day.location, day.description, JSON.stringify(imageUrls)]
+          [
+            tourId,
+            day.day_number,
+            day.date,
+            day.location,
+            day.description,
+            JSON.stringify(imageUrls),
+          ]
         );
 
         day.id = tourDayResult.insertId;
@@ -358,20 +408,24 @@ router.put("/:tourId", upload.any(), async (req, res) => {
       // ✅ 6. อัปเดตตารางเวลา (`time_schedule`)
       if (day.time_schedule && day.time_schedule.length > 0) {
         // ✅ ลบข้อมูล `time_schedule` เก่าก่อน
-        await db.promise().query("DELETE FROM time_schedule WHERE tour_day_id = ?", [day.id]);
+        await db
+          .promise()
+          .query("DELETE FROM time_schedule WHERE tour_day_id = ?", [day.id]);
 
         // ✅ เพิ่มข้อมูลใหม่
         const timeScheduleInsertQuery = `
           INSERT INTO time_schedule (tour_id, tour_day_id, time, activity, day_number)
           VALUES ?
         `;
-        const timeScheduleValues = day.time_schedule.map(({ time, activity }) => [
-          tourId,
-          day.id,
-          time,
-          activity,
-          day.day_number,
-        ]);
+        const timeScheduleValues = day.time_schedule.map(
+          ({ time, activity }) => [
+            tourId,
+            day.id,
+            time,
+            activity,
+            day.day_number,
+          ]
+        );
 
         await db.promise().query(timeScheduleInsertQuery, [timeScheduleValues]);
       }
