@@ -827,7 +827,7 @@ router.put("/:tourId", upload.any(), async (req, res) => {
     }
 
     // ✅ ตรวจสอบว่าต้องลบ PDF หรือไม่
-    if (pdf_url === null) {
+    if (pdf_url === "") {
       // ✅ ลบ PDF เก่าจาก Cloudinary (ถ้ามี)
       if (existingTour[0].pdf_url) {
         const pdfPublicId = existingTour[0].pdf_url.split("/").pop().split(".")[0];
