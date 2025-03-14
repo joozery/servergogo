@@ -24,9 +24,54 @@ const storage = new CloudinaryStorage({
 const upload = multer({ storage });
 
 // ✅ ดึงข้อมูลทัวร์ทั้งหมด
+// router.get("/", async (req, res) => {
+//   try {
+//     const { country_id, end_year } = req.query; // ดึง query parameters
+
+//     let query = `
+//       SELECT 
+//         t.id, 
+//         t.tour_name, 
+//         t.country_id, 
+//         c.name AS country_name,
+//         c.name_th AS country_name_th,
+//         c.emoji AS country_emoji,
+//         t.price, 
+//         t.start_date, 
+//         t.end_date, 
+//         t.duration, 
+//         t.travel_type, 
+//         t.locations, 
+//         t.image 
+//       FROM tours t 
+//       LEFT JOIN countries c ON t.country_id = c.id
+//       WHERE 1=1 /* Always true, for easier conditional appending */
+//     `;
+
+//     const queryParams = []; // เก็บ query parameters สำหรับป้องกัน SQL injection
+
+//     if (country_id) {
+//       query += ` AND t.country_id = ?`;
+//       queryParams.push(country_id);
+//     }
+
+//     if (end_year) {
+//       query += ` AND YEAR(t.end_date) = ?`;
+//       queryParams.push(end_year);
+//     }
+
+//     query += ` ORDER BY t.start_date DESC`; // เพิ่ม ORDER BY ในตอนท้าย
+
+//     const [tours] = await db.promise().query(query, queryParams);
+
+//     res.json({ tours });
+//   } catch (error) {
+//     res.status(500).json({ error: error.message });
+//   }
+// });
 router.get("/", async (req, res) => {
   try {
-    const { country_id, end_year } = req.query; // ดึง query parameters
+    const { country_id, start_year, end_year } = req.query; // ดึง query parameters
 
     let query = `
       SELECT 
@@ -55,6 +100,11 @@ router.get("/", async (req, res) => {
       queryParams.push(country_id);
     }
 
+    if (start_year) {
+      query += ` AND YEAR(t.start_date) = ?`;
+      queryParams.push(start_year);
+    }
+
     if (end_year) {
       query += ` AND YEAR(t.end_date) = ?`;
       queryParams.push(end_year);
@@ -72,10 +122,11 @@ router.get("/", async (req, res) => {
 
 router.get("/recommend", async (req, res) => {
   try {
-    const today = new Date(); // วันที่ปัจจุบัน
-    const todayString = today.toISOString().split('T')[0]; // แปลงวันที่เป็น YYYY-MM-DD
+    const { country_id, start_year, end_year } = req.query; // ดึง query parameters
+    const today = new Date();
+    const todayString = today.toISOString().split('T')[0];
 
-    const query = `
+    let query = `
       SELECT 
         t.id, 
         t.tour_name, 
@@ -92,12 +143,30 @@ router.get("/recommend", async (req, res) => {
         t.image 
       FROM tours t 
       LEFT JOIN countries c ON t.country_id = c.id
-      WHERE t.start_date >= ?
-      ORDER BY t.start_date ASC
-      LIMIT 10;
+      WHERE t.start_date >= ? /* Filter by start_date */
     `;
 
-    const [tours] = await db.promise().query(query, [todayString]);
+    const queryParams = [todayString]; // เก็บ query parameters
+
+    if (country_id) {
+      query += ` AND t.country_id = ?`;
+      queryParams.push(country_id);
+    }
+
+    if (start_year) {
+      query += ` AND YEAR(t.start_date) = ?`;
+      queryParams.push(start_year);
+    }
+
+    if (end_year) {
+      query += ` AND YEAR(t.end_date) = ?`;
+      queryParams.push(end_year);
+    }
+
+    query += ` ORDER BY t.start_date ASC
+               LIMIT 10;`;
+
+    const [tours] = await db.promise().query(query, queryParams);
 
     res.json({ tours });
   } catch (error) {
