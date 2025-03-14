@@ -71,7 +71,7 @@ const upload = multer({ storage });
 // });
 router.get("/", async (req, res) => {
   try {
-    const { country_id, start_year, end_year } = req.query; // ดึง query parameters
+    const { country_id, start_year, end_year } = req.body; // ดึง query parameters
 
     let query = `
       SELECT 
@@ -122,7 +122,7 @@ router.get("/", async (req, res) => {
 
 router.get("/recommend", async (req, res) => {
   try {
-    const { country_id, start_year, end_year } = req.query; // ดึง query parameters
+    const { country_id, start_year, end_year } = req.body; // ดึง query parameters
     const today = new Date();
     const todayString = today.toISOString().split('T')[0];
 
