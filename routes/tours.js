@@ -70,6 +70,41 @@ router.get("/", async (req, res) => {
   }
 });
 
+router.get("/recommend", async (req, res) => {
+  try {
+    const today = new Date(); // วันที่ปัจจุบัน
+    const todayString = today.toISOString().split('T')[0]; // แปลงวันที่เป็น YYYY-MM-DD
+
+    const query = `
+      SELECT 
+        t.id, 
+        t.tour_name, 
+        t.country_id, 
+        c.name AS country_name,
+        c.name_th AS country_name_th,
+        c.emoji AS country_emoji,
+        t.price, 
+        t.start_date, 
+        t.end_date, 
+        t.duration, 
+        t.travel_type, 
+        t.locations, 
+        t.image 
+      FROM tours t 
+      LEFT JOIN countries c ON t.country_id = c.id
+      WHERE t.start_date >= ?
+      ORDER BY t.start_date ASC
+      LIMIT 10;
+    `;
+
+    const [tours] = await db.promise().query(query, [todayString]);
+
+    res.json({ tours });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // ✅ ดึงข้อมูลทัวร์แบบ id
 router.get("/:tourId", async (req, res) => {
   const { tourId } = req.params;
