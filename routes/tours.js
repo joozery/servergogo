@@ -120,7 +120,60 @@ router.get("/", async (req, res) => {
   }
 });
 
-router.get("/recommend", async (req, res) => {
+//post ไว้ค้นหาส่ง body
+router.post("/", async (req, res) => {
+  try {
+    const { country_id, start_year, end_year } = req.body; // ดึง query parameters
+
+    let query = `
+      SELECT 
+        t.id, 
+        t.tour_name, 
+        t.country_id, 
+        c.name AS country_name,
+        c.name_th AS country_name_th,
+        c.emoji AS country_emoji,
+        t.price, 
+        t.start_date, 
+        t.end_date, 
+        t.duration, 
+        t.travel_type, 
+        t.locations, 
+        t.image 
+      FROM tours t 
+      LEFT JOIN countries c ON t.country_id = c.id
+      WHERE 1=1 /* Always true, for easier conditional appending */
+    `;
+
+    const queryParams = []; // เก็บ query parameters สำหรับป้องกัน SQL injection
+
+    if (country_id) {
+      query += ` AND t.country_id = ?`;
+      queryParams.push(country_id);
+    }
+
+    if (start_year) {
+      query += ` AND YEAR(t.start_date) = ?`;
+      queryParams.push(start_year);
+    }
+
+    if (end_year) {
+      query += ` AND YEAR(t.end_date) = ?`;
+      queryParams.push(end_year);
+    }
+
+    query += ` ORDER BY t.start_date DESC`; // เพิ่ม ORDER BY ในตอนท้าย
+
+    const [tours] = await db.promise().query(query, queryParams);
+
+    res.json({ tours });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+//post ไว้ค้นหาส่ง body
+router.post("/recommend", async (req, res) => {
   try {
     const { country_id, start_year, end_year } = req.body; // ดึง query parameters
     const today = new Date();
