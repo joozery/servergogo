@@ -194,7 +194,7 @@ router.post("/recommend", async (req, res) => {
         t.travel_type, 
         t.locations, 
         t.image,
-        t.highlights /* เพิ่มคอลัมน์ highlights */
+        t.highlight /* เพิ่มคอลัมน์ highlight */
       FROM tours t 
       LEFT JOIN countries c ON t.country_id = c.id
       WHERE t.start_date >= ?
