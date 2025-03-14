@@ -175,7 +175,7 @@ router.post("/", async (req, res) => {
 //post ไว้ค้นหาส่ง body
 router.post("/recommend", async (req, res) => {
   try {
-    const { country_id, start_year, end_year } = req.body; // ดึง query parameters
+    const { country_id, start_year, end_year } = req.body;
     const today = new Date();
     const todayString = today.toISOString().split('T')[0];
 
@@ -193,13 +193,14 @@ router.post("/recommend", async (req, res) => {
         t.duration, 
         t.travel_type, 
         t.locations, 
-        t.image 
+        t.image,
+        t.highlights /* เพิ่มคอลัมน์ highlights */
       FROM tours t 
       LEFT JOIN countries c ON t.country_id = c.id
-      WHERE t.start_date >= ? /* Filter by start_date */
+      WHERE t.start_date >= ?
     `;
 
-    const queryParams = [todayString]; // เก็บ query parameters
+    const queryParams = [todayString];
 
     if (country_id) {
       query += ` AND t.country_id = ?`;
