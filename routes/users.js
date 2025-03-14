@@ -129,4 +129,33 @@ router.delete("/:id", async (req, res) => {
   });
 });
 
+// ✅ 📌 3. **เข้าสู่ระบบ (LOGIN)**
+router.post("/login", (req, res) => {
+  const { email, password } = req.body;
+
+  db.query("SELECT * FROM admins WHERE email = ?", [email], async (err, results) => {
+    if (err) return res.status(500).json({ error: err.message });
+
+    if (results.length === 0) {
+      return res.status(401).json({ error: "Invalid credentials" });
+    }
+
+    const user = results[0];
+    const passwordMatch = await bcrypt.compare(password, user.password);
+
+    if (!passwordMatch) {
+      return res.status(401).json({ error: "Invalid credentials" });
+    }
+
+    // ✅ สร้าง Token JWT
+    const token = jwt.sign(
+      { id: user.id, email: user.email, role: user.role },
+      process.env.JWT_SECRET || "your_secret_key",
+      { expiresIn: "1h" }
+    );
+
+    res.json({ token, user });
+  });
+});
+
 module.exports = router;
